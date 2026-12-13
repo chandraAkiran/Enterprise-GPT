@@ -8,6 +8,7 @@ from fastapi import (
     File,
     Depends,
     HTTPException,
+    Form,
 )
 
 from fastapi.middleware.cors import (
@@ -174,6 +175,7 @@ def health_check():
 @app.post("/upload")
 async def upload_document(
     file: UploadFile = File(...),
+    department: str = Form("General"),
     user=Depends(get_current_user),
 ):
     if not file.filename:
@@ -181,6 +183,11 @@ async def upload_document(
 
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported")
+
+    allowed_departments = {"HR", "Finance", "Sales", "Marketing", "IT", "Operations", "Legal", "General"}
+    department = department.strip()
+    if department not in allowed_departments:
+        raise HTTPException(status_code=400, detail="Invalid department")
 
     user_id = str(user.id)
     document_id = str(uuid.uuid4())
@@ -212,6 +219,7 @@ async def upload_document(
             "user_id": user_id,
             "file_name": file.filename,
             "file_path": storage_path,
+            "department": department,
             "status": "processing",
         }).execute()
         db_created = True
@@ -231,6 +239,7 @@ async def upload_document(
             embeddings=embeddings,
             user_id=user_id,
             document_id=document_id,
+            department=department,
         )
 
         supabase.table("documents").update({
@@ -243,6 +252,7 @@ async def upload_document(
             "message": "Document uploaded successfully",
             "document_id": document_id,
             "file_name": file.filename,
+            "department": department,
             "pages": len(pages),
             "chunks": chunk_count,
         }
