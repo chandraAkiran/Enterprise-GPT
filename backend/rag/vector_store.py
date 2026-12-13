@@ -29,7 +29,8 @@ def add_documents(
     chunks,
     embeddings,
     user_id,
-    document_id
+    document_id,
+    department="General"
 ):
 
     ids = []
@@ -60,6 +61,8 @@ def add_documents(
             "user_id": user_id,
 
             "document_id": document_id,
+
+            "department": department,
 
             "source": chunk["source"],
 
