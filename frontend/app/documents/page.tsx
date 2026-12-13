@@ -17,6 +17,8 @@ export default function DocumentsPage() {
     const [documents, setDocuments] =
         useState<any[]>([]);
 
+    const [department, setDepartment] = useState("General");
+
     const [file, setFile] =
         useState<File | null>(null);
 
@@ -80,7 +82,8 @@ export default function DocumentsPage() {
 
             const result =
                 await uploadDocument(
-                    file
+                    file,
+                    department
                 );
 
 
@@ -184,6 +187,13 @@ export default function DocumentsPage() {
                     Upload PDF
                 </h2>
 
+
+                <div className="mb-4 max-w-sm">
+                    <label htmlFor="department" className="mb-2 block text-sm font-medium">Department</label>
+                    <select id="department" value={department} onChange={(event) => setDepartment(event.target.value)} className="w-full rounded-lg border p-3">
+                        {["General", "HR", "Finance", "Sales", "Marketing", "IT", "Operations", "Legal"].map((item) => <option key={item} value={item}>{item}</option>)}
+                    </select>
+                </div>
 
                 <div className="
                     flex
@@ -325,7 +335,7 @@ export default function DocumentsPage() {
                                             {
                                                 document.chunk_count
                                             }
-                                            {" "}chunks
+                                            {" "}chunks • {document.department || "General"}
                                         </p>
 
                                     </div>

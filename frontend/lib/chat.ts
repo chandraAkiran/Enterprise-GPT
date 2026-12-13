@@ -6,7 +6,8 @@ import { createClient } from "./supabase/client";
 // =====================================================
 
 export async function createChatSession(
-    title: string
+    title: string,
+    department = "General"
 ) {
     const supabase = createClient();
 
@@ -25,7 +26,8 @@ export async function createChatSession(
         .from("chat_sessions")
         .insert({
             user_id: user.id,
-            title: title
+            title: title,
+            department: department
         })
         .select()
         .single();

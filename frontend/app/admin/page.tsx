@@ -8,6 +8,7 @@ import { createClient } from "../../lib/supabase/client";
 import {
     getAdminDocuments,
     adminDeleteDocument,
+    getAdminDepartmentAnalytics,
 } from "../../lib/api";
 
 
@@ -19,7 +20,9 @@ interface AdminDocument {
     status: string;
     page_count?: number;
     chunk_count?: number;
+    department?: string;
     created_at: string;
+    department?: string;
 }
 
 
@@ -45,6 +48,8 @@ export default function AdminPage() {
 
     const [totalMessages, setTotalMessages] =
         useState(0);
+
+    const [departmentAnalytics, setDepartmentAnalytics] = useState<any>(null);
 
 
     // =================================================
@@ -144,8 +149,11 @@ export default function AdminPage() {
 
 
                 setTotalDocuments(
-                    adminDocumentData.total ?? 0
+                    adminDocumentData.total ?? adminDocumentData.documents?.length ?? 0
                 );
+
+                const departmentData = await getAdminDepartmentAnalytics();
+                setDepartmentAnalytics(departmentData);
 
 
                 // -------------------------------------
@@ -514,6 +522,50 @@ export default function AdminPage() {
             </div>
 
 
+            <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {[
+                    ["Departments represented", departmentAnalytics?.totals?.departments ?? 0],
+                    ["Indexed pages", departmentAnalytics?.totals?.pages ?? 0],
+                    ["Knowledge chunks", departmentAnalytics?.totals?.chunks ?? 0],
+                    ["Ready documents", departmentAnalytics?.totals?.ready_documents ?? 0],
+                ].map(([label, value]) => (
+                    <div key={label} className="rounded-lg border bg-white p-6">
+                        <p className="text-sm text-gray-500">{label}</p>
+                        <p className="mt-2 text-3xl font-bold">{value}</p>
+                    </div>
+                ))}
+            </div>
+
+            <section className="mt-8 rounded-lg border bg-white p-6">
+                <h2 className="text-xl font-bold">Enterprise knowledge by department</h2>
+                <p className="mt-1 text-sm text-gray-500">Aggregated across all users from actual document records.</p>
+                <div className="mt-6 space-y-5">
+                    {(departmentAnalytics?.departments ?? []).map((item: any) => {
+                        const max = Math.max(1, ...(departmentAnalytics?.departments ?? []).map((entry: any) => entry.documents));
+                        return <div key={item.department}>
+                            <div className="mb-2 flex justify-between text-sm"><span className="font-medium">{item.department}</span><span>{item.documents} documents · {item.pages} pages · {item.chunks} chunks</span></div>
+                            <div className="h-3 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-slate-800" style={{ width: `${item.documents / max * 100}%` }} /></div>
+                        </div>;
+                    })}
+                    {!departmentAnalytics?.departments?.length && <p className="text-sm text-gray-500">No department data available yet.</p>}
+                </div>
+            </section>
+
+            <section className="mt-6 rounded-lg border bg-white p-6">
+                <h2 className="text-xl font-bold">Chat sessions by department</h2>
+                <p className="mt-1 text-sm text-gray-500">Session department is recorded at chat creation.</p>
+                <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {(departmentAnalytics?.department_chats ?? []).map((item: any) => (
+                        <div key={item.department} className="rounded-lg bg-gray-50 p-4">
+                            <p className="text-sm text-gray-500">{item.department}</p>
+                            <p className="mt-1 text-2xl font-bold">{item.chat_sessions}</p>
+                            <p className="text-xs text-gray-500">chat sessions</p>
+                        </div>
+                    ))}
+                    {!departmentAnalytics?.department_chats?.length && <p className="text-sm text-gray-500">No department-tagged chat sessions yet.</p>}
+                </div>
+            </section>
+
             {/* =========================================
                 DOCUMENT MANAGEMENT
             ========================================= */}
@@ -588,6 +640,10 @@ export default function AdminPage() {
                                     "
                                 >
                                     Status
+                                </th>
+
+                                <th className="p-4 text-sm font-semibold">
+                                    Department
                                 </th>
 
 
@@ -704,6 +760,10 @@ export default function AdminPage() {
 
                                         </td>
 
+                                        <td className="p-4 text-sm">
+                                            {document.department || "General"}
+                                        </td>
+
 
                                         {/* PAGE COUNT */}
 
@@ -811,7 +871,7 @@ export default function AdminPage() {
                                 <tr>
 
                                     <td
-                                        colSpan={7}
+                                        colSpan={8}
                                         className="
                                             p-8
                                             text-center

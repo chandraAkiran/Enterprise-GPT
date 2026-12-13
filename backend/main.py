@@ -8,6 +8,7 @@ from fastapi import (
     File,
     Depends,
     HTTPException,
+    Form,
 )
 
 from fastapi.middleware.cors import (
@@ -107,6 +108,7 @@ DOCUMENT_DIR.mkdir(parents=True, exist_ok=True)
 class ChatRequest(BaseModel):
     question: str
     provider: str = "gemini"
+    department: str | None = None
 
 
 # =====================================================
@@ -174,6 +176,7 @@ def health_check():
 @app.post("/upload")
 async def upload_document(
     file: UploadFile = File(...),
+    department: str = Form("General"),
     user=Depends(get_current_user),
 ):
     if not file.filename:
@@ -181,6 +184,11 @@ async def upload_document(
 
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported")
+
+    allowed_departments = {"HR", "Finance", "Sales", "Marketing", "IT", "Operations", "Legal", "General"}
+    department = department.strip()
+    if department not in allowed_departments:
+        raise HTTPException(status_code=400, detail="Invalid department")
 
     user_id = str(user.id)
     document_id = str(uuid.uuid4())
@@ -212,6 +220,7 @@ async def upload_document(
             "user_id": user_id,
             "file_name": file.filename,
             "file_path": storage_path,
+            "department": department,
             "status": "processing",
         }).execute()
         db_created = True
@@ -231,6 +240,7 @@ async def upload_document(
             embeddings=embeddings,
             user_id=user_id,
             document_id=document_id,
+            department=department,
         )
 
         supabase.table("documents").update({
@@ -243,6 +253,7 @@ async def upload_document(
             "message": "Document uploaded successfully",
             "document_id": document_id,
             "file_name": file.filename,
+            "department": department,
             "pages": len(pages),
             "chunks": chunk_count,
         }
@@ -313,6 +324,7 @@ def chat(
         result = ask_question(
             question=request.question,
             user_id=user_id,
+            department=request.department,
         )
 
 
@@ -376,6 +388,7 @@ def chat_stream(
             response_stream = stream_question(
                 question=request.question,
                 user_id=user_id,
+                department=request.department,
             )
 
 
@@ -476,6 +489,7 @@ def agent_chat(
             question=request.question,
             user_id=user_id,
             provider=provider,
+            department=request.department,
         )
 
 
@@ -613,6 +627,7 @@ def agent_chat_stream(
                 question=request.question,
                 user_id=user_id,
                 provider=provider,
+                department=request.department,
             )
 
 
@@ -1120,3 +1135,110 @@ def admin_delete_document(
             detail="Failed to delete document",
         )
     
+
+
+# =====================================================
+# DEPARTMENT ANALYTICS
+# =====================================================
+
+def build_department_analytics(rows, chat_rows=None):
+    departments = {}
+    statuses = {}
+    monthly_uploads = {}
+    department_chats = {}
+
+    for row in rows:
+        department = row.get("department") or "General"
+        status = row.get("status") or "unknown"
+        item = departments.setdefault(department, {
+            "department": department,
+            "documents": 0,
+            "pages": 0,
+            "chunks": 0,
+        })
+        item["documents"] += 1
+        item["pages"] += int(row.get("page_count") or 0)
+        item["chunks"] += int(row.get("chunk_count") or 0)
+        statuses[status] = statuses.get(status, 0) + 1
+
+        created_at = row.get("created_at")
+        if created_at:
+            month = str(created_at)[:7]
+            monthly_uploads[month] = monthly_uploads.get(month, 0) + 1
+
+    for session in (chat_rows or []):
+        department = session.get("department") or "General"
+        department_chats[department] = department_chats.get(department, 0) + 1
+
+    department_rows = sorted(
+        departments.values(),
+        key=lambda item: item["documents"],
+        reverse=True,
+    )
+    total_documents = len(rows)
+
+    return {
+        "totals": {
+            "documents": total_documents,
+            "pages": sum(item["pages"] for item in department_rows),
+            "chunks": sum(item["chunks"] for item in department_rows),
+            "departments": len(department_rows),
+            "chat_sessions": sum(department_chats.values()),
+            "ready_documents": statuses.get("ready", 0),
+            "processing_documents": statuses.get("processing", 0),
+            "failed_documents": statuses.get("failed", 0),
+        },
+        "departments": department_rows,
+        "department_chats": [
+            {"department": key, "chat_sessions": value}
+            for key, value in sorted(department_chats.items())
+        ],
+        "statuses": [
+            {"status": key, "documents": value}
+            for key, value in sorted(statuses.items())
+        ],
+        "monthly_uploads": [
+            {"month": key, "documents": value}
+            for key, value in sorted(monthly_uploads.items())[-12:]
+        ],
+    }
+
+
+@app.get("/department-analytics")
+def department_analytics(user=Depends(get_current_user)):
+    try:
+        result = (
+            supabase.table("documents")
+            .select("id, department, status, page_count, chunk_count, created_at")
+            .eq("user_id", str(user.id))
+            .execute()
+        )
+        chats = (supabase.table("chat_sessions")
+                 .select("department, created_at")
+                 .eq("user_id", str(user.id)).execute())
+        return build_department_analytics(result.data or [], chats.data or [])
+    except Exception as error:
+        print("Department analytics error:", str(error))
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to load department analytics",
+        )
+
+
+@app.get("/admin/department-analytics")
+def admin_department_analytics(admin=Depends(get_current_admin)):
+    try:
+        result = (
+            supabase.table("documents")
+            .select("id, department, status, page_count, chunk_count, created_at")
+            .execute()
+        )
+        chats = supabase.table("chat_sessions").select("department, created_at").execute()
+        return build_department_analytics(result.data or [], chats.data or [])
+    except Exception as error:
+        print("Admin department analytics error:", str(error))
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to load enterprise department analytics",
+        )
+

@@ -170,7 +170,8 @@ def build_sources(
 
 def retrieve_context(
     question,
-    user_id
+    user_id,
+    department=None
 ):
 
     # Generate embedding for the question
@@ -185,7 +186,8 @@ def retrieve_context(
     results = search_documents(
         query_embedding=query_embedding,
         user_id=user_id,
-        top_k=TOP_K
+        top_k=TOP_K,
+        department=department
     )
 
 

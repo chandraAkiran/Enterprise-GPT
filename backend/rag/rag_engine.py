@@ -124,7 +124,8 @@ USER QUESTION:
 
 def ask_question(
     question,
-    user_id
+    user_id,
+    department=None
 ):
 
     # -------------------------------------------------
@@ -143,7 +144,8 @@ def ask_question(
     results = search_documents(
         query_embedding=query_embedding,
         user_id=user_id,
-        top_k=TOP_K
+        top_k=TOP_K,
+        department=department
     )
 
 
@@ -220,7 +222,8 @@ def ask_question(
 
 def stream_question(
     question,
-    user_id
+    user_id,
+    department=None
 ):
 
     # -------------------------------------------------
@@ -260,7 +263,8 @@ def stream_question(
         results = search_documents(
             query_embedding=query_embedding,
             user_id=user_id,
-            top_k=TOP_K
+            top_k=TOP_K,
+            department=department
         )
 
     except Exception as error:
