@@ -340,7 +340,8 @@ export async function agentChat(
 
             body: JSON.stringify({
                 question,
-                provider
+                provider,
+                department
             }),
         }
     );
@@ -402,7 +403,8 @@ export async function streamAgentChat(
 
     onSources: (
         sources: Source[]
-    ) => void
+    ) => void,
+    department?: string
 ) {
 
     const authHeaders =
