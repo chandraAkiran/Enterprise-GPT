@@ -105,19 +105,32 @@ def search_documents(
     department=None
 ):
 
+    # Older vectors created before department metadata was introduced
+    # have no department key. Treat those vectors as General so existing
+    # knowledge remains searchable after the SQL migration.
+    legacy_general = department == "General"
+
     results = collection.query(
-
-        query_embeddings=[
-            query_embedding
-        ],
-
-        n_results=top_k,
-
+        query_embeddings=[query_embedding],
+        n_results=max(top_k * 10, 50) if legacy_general else top_k,
         where=(
-            {"$and": [{"user_id": user_id}, {"department": department}]}
-            if department else {"user_id": user_id}
+            {"user_id": user_id}
+            if legacy_general or not department
+            else {"$and": [{"user_id": user_id}, {"department": department}]}
         )
     )
+
+    if legacy_general:
+        metadatas = results.get("metadatas", [[]])[0]
+        keep = [
+            index for index, metadata in enumerate(metadatas)
+            if (metadata or {}).get("department", "General") == "General"
+        ][:top_k]
+
+        for key in ("ids", "documents", "metadatas", "distances", "embeddings"):
+            values = results.get(key)
+            if values and values[0] is not None:
+                results[key] = [[values[0][index] for index in keep]]
 
     return results
 
