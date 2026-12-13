@@ -96,7 +96,8 @@ export async function sendQuestion(
 // =====================================================
 
 export async function uploadDocument(
-    file: File
+    file: File,
+    department = "General"
 ) {
 
     const headers =
@@ -824,4 +825,29 @@ export async function streamChat(
     }
 
     return fullAnswer;
+}
+
+
+// =====================================================
+// DEPARTMENT ANALYTICS
+// =====================================================
+
+export async function getDepartmentAnalytics() {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/department-analytics`, { headers });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load department analytics");
+    }
+    return response.json();
+}
+
+export async function getAdminDepartmentAnalytics() {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/admin/department-analytics`, { headers });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load enterprise analytics");
+    }
+    return response.json();
 }
