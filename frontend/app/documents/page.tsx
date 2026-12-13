@@ -17,6 +17,8 @@ export default function DocumentsPage() {
     const [documents, setDocuments] =
         useState<any[]>([]);
 
+    const [department, setDepartment] = useState("General");
+
     const [file, setFile] =
         useState<File | null>(null);
 
@@ -80,7 +82,8 @@ export default function DocumentsPage() {
 
             const result =
                 await uploadDocument(
-                    file
+                    file,
+                    department
                 );
 
 
