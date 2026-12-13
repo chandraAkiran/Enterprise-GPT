@@ -20,6 +20,7 @@ interface AdminDocument {
     status: string;
     page_count?: number;
     chunk_count?: number;
+    department?: string;
     created_at: string;
     department?: string;
 }
@@ -641,6 +642,10 @@ export default function AdminPage() {
                                     Status
                                 </th>
 
+                                <th className="p-4 text-sm font-semibold">
+                                    Department
+                                </th>
+
 
                                 <th
                                     className="
@@ -755,6 +760,10 @@ export default function AdminPage() {
 
                                         </td>
 
+                                        <td className="p-4 text-sm">
+                                            {document.department || "General"}
+                                        </td>
+
 
                                         {/* PAGE COUNT */}
 
@@ -862,7 +871,7 @@ export default function AdminPage() {
                                 <tr>
 
                                     <td
-                                        colSpan={7}
+                                        colSpan={8}
                                         className="
                                             p-8
                                             text-center
