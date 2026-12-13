@@ -11,6 +11,7 @@ interface Analytics {
     departments: { department: string; documents: number; pages: number; chunks: number }[];
     statuses: { status: string; documents: number }[];
     monthly_uploads: { month: string; documents: number }[];
+    department_chats: { department: string; chat_sessions: number }[];
 }
 
 interface Document {
@@ -102,6 +103,21 @@ export default function DashboardPage() {
                     </div>
                 </section>
             </div>
+
+            <section className="bg-white rounded-2xl shadow-sm border p-6 mt-6">
+                <h2 className="text-xl font-bold mb-1">Chat sessions by department</h2>
+                <p className="text-sm text-gray-500 mb-6">Sessions are attributed to the department selected when each chat was created.</p>
+                {!analytics?.department_chats.length ? <p className="text-gray-500">No department-tagged chat sessions yet.</p> :
+                    <div className="space-y-4">
+                        {analytics.department_chats.map(item => {
+                            const max = Math.max(1, ...analytics.department_chats.map(row => row.chat_sessions));
+                            return <div key={item.department}>
+                                <div className="mb-2 flex justify-between text-sm"><span className="font-medium">{item.department}</span><span>{item.chat_sessions} sessions</span></div>
+                                <div className="h-3 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-slate-800" style={{ width: `${item.chat_sessions / max * 100}%` }} /></div>
+                            </div>;
+                        })}
+                    </div>}
+            </section>
 
             <section className="bg-white rounded-2xl shadow-sm border p-6 mt-6">
                 <h2 className="text-xl font-bold mb-1">Monthly uploads</h2>
