@@ -101,7 +101,8 @@ def add_documents(
 def search_documents(
     query_embedding,
     user_id,
-    top_k=5
+    top_k=5,
+    department=None
 ):
 
     results = collection.query(
@@ -112,9 +113,10 @@ def search_documents(
 
         n_results=top_k,
 
-        where={
-            "user_id": user_id
-        }
+        where=(
+            {"$and": [{"user_id": user_id}, {"department": department}]}
+            if department else {"user_id": user_id}
+        )
     )
 
     return results
