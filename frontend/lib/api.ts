@@ -424,7 +424,8 @@ export async function streamAgentChat(
 
             body: JSON.stringify({
                 question,
-                provider
+                provider,
+                department
             }),
         }
     );
