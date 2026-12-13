@@ -1141,10 +1141,11 @@ def admin_delete_document(
 # DEPARTMENT ANALYTICS
 # =====================================================
 
-def build_department_analytics(rows):
+def build_department_analytics(rows, chat_rows=None):
     departments = {}
     statuses = {}
     monthly_uploads = {}
+    department_chats = {}
 
     for row in rows:
         department = row.get("department") or "General"
@@ -1165,6 +1166,10 @@ def build_department_analytics(rows):
             month = str(created_at)[:7]
             monthly_uploads[month] = monthly_uploads.get(month, 0) + 1
 
+    for session in (chat_rows or []):
+        department = session.get("department") or "General"
+        department_chats[department] = department_chats.get(department, 0) + 1
+
     department_rows = sorted(
         departments.values(),
         key=lambda item: item["documents"],
@@ -1178,11 +1183,16 @@ def build_department_analytics(rows):
             "pages": sum(item["pages"] for item in department_rows),
             "chunks": sum(item["chunks"] for item in department_rows),
             "departments": len(department_rows),
+            "chat_sessions": sum(department_chats.values()),
             "ready_documents": statuses.get("ready", 0),
             "processing_documents": statuses.get("processing", 0),
             "failed_documents": statuses.get("failed", 0),
         },
         "departments": department_rows,
+        "department_chats": [
+            {"department": key, "chat_sessions": value}
+            for key, value in sorted(department_chats.items())
+        ],
         "statuses": [
             {"status": key, "documents": value}
             for key, value in sorted(statuses.items())
@@ -1203,7 +1213,10 @@ def department_analytics(user=Depends(get_current_user)):
             .eq("user_id", str(user.id))
             .execute()
         )
-        return build_department_analytics(result.data or [])
+        chats = (supabase.table("chat_sessions")
+                 .select("department, created_at")
+                 .eq("user_id", str(user.id)).execute())
+        return build_department_analytics(result.data or [], chats.data or [])
     except Exception as error:
         print("Department analytics error:", str(error))
         raise HTTPException(
@@ -1220,7 +1233,8 @@ def admin_department_analytics(admin=Depends(get_current_admin)):
             .select("id, department, status, page_count, chunk_count, created_at")
             .execute()
         )
-        return build_department_analytics(result.data or [])
+        chats = supabase.table("chat_sessions").select("department, created_at").execute()
+        return build_department_analytics(result.data or [], chats.data or [])
     except Exception as error:
         print("Admin department analytics error:", str(error))
         raise HTTPException(
