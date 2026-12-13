@@ -550,6 +550,21 @@ export default function AdminPage() {
                 </div>
             </section>
 
+            <section className="mt-6 rounded-lg border bg-white p-6">
+                <h2 className="text-xl font-bold">Chat sessions by department</h2>
+                <p className="mt-1 text-sm text-gray-500">Session department is recorded at chat creation.</p>
+                <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {(departmentAnalytics?.department_chats ?? []).map((item: any) => (
+                        <div key={item.department} className="rounded-lg bg-gray-50 p-4">
+                            <p className="text-sm text-gray-500">{item.department}</p>
+                            <p className="mt-1 text-2xl font-bold">{item.chat_sessions}</p>
+                            <p className="text-xs text-gray-500">chat sessions</p>
+                        </div>
+                    ))}
+                    {!departmentAnalytics?.department_chats?.length && <p className="text-sm text-gray-500">No department-tagged chat sessions yet.</p>}
+                </div>
+            </section>
+
             {/* =========================================
                 DOCUMENT MANAGEMENT
             ========================================= */}
