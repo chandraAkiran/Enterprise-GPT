@@ -51,7 +51,7 @@ export default function ChatPage() {
     try {
       let currentSessionId = sessionId;
       if (!currentSessionId) {
-        const newSession = await createChatSession(currentQuestion.slice(0, 60));
+        const newSession = await createChatSession(currentQuestion.slice(0, 60), department === "All" ? "General" : department);
         currentSessionId = newSession.id;
         setSessionId(currentSessionId);
         setSessions(previous => [newSession, ...previous]);
