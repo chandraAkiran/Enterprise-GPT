@@ -111,6 +111,11 @@ export async function uploadDocument(
         file
     );
 
+    formData.append(
+        "department",
+        department
+    );
+
     const response =
         await fetch(
             `${API_URL}/upload`,
