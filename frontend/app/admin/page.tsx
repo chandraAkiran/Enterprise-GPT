@@ -8,6 +8,7 @@ import { createClient } from "../../lib/supabase/client";
 import {
     getAdminDocuments,
     adminDeleteDocument,
+    getAdminDepartmentAnalytics,
 } from "../../lib/api";
 
 
@@ -20,6 +21,7 @@ interface AdminDocument {
     page_count?: number;
     chunk_count?: number;
     created_at: string;
+    department?: string;
 }
 
 
@@ -45,6 +47,8 @@ export default function AdminPage() {
 
     const [totalMessages, setTotalMessages] =
         useState(0);
+
+    const [departmentAnalytics, setDepartmentAnalytics] = useState<any>(null);
 
 
     // =================================================
@@ -144,8 +148,11 @@ export default function AdminPage() {
 
 
                 setTotalDocuments(
-                    adminDocumentData.total ?? 0
+                    adminDocumentData.total ?? adminDocumentData.documents?.length ?? 0
                 );
+
+                const departmentData = await getAdminDepartmentAnalytics();
+                setDepartmentAnalytics(departmentData);
 
 
                 // -------------------------------------
@@ -513,6 +520,35 @@ export default function AdminPage() {
 
             </div>
 
+
+            <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {[
+                    ["Departments represented", departmentAnalytics?.totals?.departments ?? 0],
+                    ["Indexed pages", departmentAnalytics?.totals?.pages ?? 0],
+                    ["Knowledge chunks", departmentAnalytics?.totals?.chunks ?? 0],
+                    ["Ready documents", departmentAnalytics?.totals?.ready_documents ?? 0],
+                ].map(([label, value]) => (
+                    <div key={label} className="rounded-lg border bg-white p-6">
+                        <p className="text-sm text-gray-500">{label}</p>
+                        <p className="mt-2 text-3xl font-bold">{value}</p>
+                    </div>
+                ))}
+            </div>
+
+            <section className="mt-8 rounded-lg border bg-white p-6">
+                <h2 className="text-xl font-bold">Enterprise knowledge by department</h2>
+                <p className="mt-1 text-sm text-gray-500">Aggregated across all users from actual document records.</p>
+                <div className="mt-6 space-y-5">
+                    {(departmentAnalytics?.departments ?? []).map((item: any) => {
+                        const max = Math.max(1, ...(departmentAnalytics?.departments ?? []).map((entry: any) => entry.documents));
+                        return <div key={item.department}>
+                            <div className="mb-2 flex justify-between text-sm"><span className="font-medium">{item.department}</span><span>{item.documents} documents · {item.pages} pages · {item.chunks} chunks</span></div>
+                            <div className="h-3 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-slate-800" style={{ width: `${item.documents / max * 100}%` }} /></div>
+                        </div>;
+                    })}
+                    {!departmentAnalytics?.departments?.length && <p className="text-sm text-gray-500">No department data available yet.</p>}
+                </div>
+            </section>
 
             {/* =========================================
                 DOCUMENT MANAGEMENT
