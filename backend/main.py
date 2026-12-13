@@ -108,6 +108,7 @@ DOCUMENT_DIR.mkdir(parents=True, exist_ok=True)
 class ChatRequest(BaseModel):
     question: str
     provider: str = "gemini"
+    department: str | None = None
 
 
 # =====================================================
@@ -323,6 +324,7 @@ def chat(
         result = ask_question(
             question=request.question,
             user_id=user_id,
+            department=request.department,
         )
 
 
@@ -386,6 +388,7 @@ def chat_stream(
             response_stream = stream_question(
                 question=request.question,
                 user_id=user_id,
+                department=request.department,
             )
 
 
@@ -486,6 +489,7 @@ def agent_chat(
             question=request.question,
             user_id=user_id,
             provider=provider,
+            department=request.department,
         )
 
 
@@ -623,6 +627,7 @@ def agent_chat_stream(
                 question=request.question,
                 user_id=user_id,
                 provider=provider,
+                department=request.department,
             )
 
 
