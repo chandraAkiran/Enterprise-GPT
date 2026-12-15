@@ -205,12 +205,19 @@ def ask_question(
     )
 
 
-    return {
-        "answer":
-            response.text,
+    usage_metadata = getattr(response, "usage_metadata", None)
+    usage = None
+    if usage_metadata is not None:
+        usage = {
+            "input_tokens": getattr(usage_metadata, "prompt_token_count", None),
+            "output_tokens": getattr(usage_metadata, "candidates_token_count", None),
+            "total_tokens": getattr(usage_metadata, "total_token_count", None),
+        }
 
-        "sources":
-            sources
+    return {
+        "answer": response.text,
+        "sources": sources,
+        "usage": usage,
     }
 
 
