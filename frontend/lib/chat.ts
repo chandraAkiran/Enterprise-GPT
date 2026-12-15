@@ -193,12 +193,15 @@ export async function updateChatMessageFeedback(
         .eq("id", messageId)
         .eq("session_id", sessionId)
         .eq("user_id", user.id)
-        .eq("role", "assistant")
         .select("id, feedback")
-        .single();
+        .maybeSingle();
 
     if (error) {
         throw new Error(error.message);
+    }
+
+    if (!data) {
+        throw new Error("Feedback was not saved: the assistant message could not be found for your account. Refresh the conversation and try again.");
     }
 
     return data;
