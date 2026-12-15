@@ -1407,15 +1407,25 @@ def admin_ai_usage(user=Depends(get_current_admin)):
 # =====================================================
 
 @app.get("/admin/employee-activity")
-def admin_employee_activity(admin=Depends(get_current_admin)):
-    """Return per-employee operational activity for the last 30 days."""
+def admin_employee_activity(
+    start_date: str | None = None,
+    end_date: str | None = None,
+    admin=Depends(get_current_admin),
+):
+    """Return per-employee operational activity for a requested date range (default: last 30 days)."""
     try:
         from datetime import datetime, timedelta, timezone
-        since = (datetime.now(timezone.utc) - timedelta(days=29)).isoformat()
+        today = datetime.now(timezone.utc).date()
+        parsed_start = date_type.fromisoformat(start_date) if start_date else today - timedelta(days=29)
+        parsed_end = date_type.fromisoformat(end_date) if end_date else today
+        if parsed_start > parsed_end:
+            raise HTTPException(status_code=400, detail="Start date must be on or before end date")
+        since = datetime.combine(parsed_start, datetime_time.min, tzinfo=timezone.utc).isoformat()
+        until = datetime.combine(parsed_end, datetime_time.max, tzinfo=timezone.utc).isoformat()
         profiles = fetch_all_rows(supabase.table("profiles").select("id, email, name, department, job_title, role").order("email"))
-        documents = fetch_all_rows(supabase.table("documents").select("user_id, created_at").gte("created_at", since))
-        sessions = fetch_all_rows(supabase.table("chat_sessions").select("user_id, created_at").gte("created_at", since))
-        events = fetch_all_rows(supabase.table("ai_usage_events").select("user_id, created_at, status, total_tokens").gte("created_at", since))
+        documents = fetch_all_rows(supabase.table("documents").select("user_id, created_at").gte("created_at", since).lte("created_at", until))
+        sessions = fetch_all_rows(supabase.table("chat_sessions").select("user_id, created_at").gte("created_at", since).lte("created_at", until))
+        events = fetch_all_rows(supabase.table("ai_usage_events").select("user_id, created_at, status, total_tokens").gte("created_at", since).lte("created_at", until))
         activity = {}
         for profile in profiles:
             employee_id = profile["id"]
@@ -1450,7 +1460,7 @@ def admin_employee_activity(admin=Depends(get_current_admin)):
                     row["tokens_recorded"] += int(event["total_tokens"])
                 touch(employee_id, event.get("created_at"))
         rows = sorted(activity.values(), key=lambda row: (row["ai_requests"] + row["chat_sessions"] + row["document_uploads"], row["name"].lower()), reverse=True)
-        return {"period_days": 30, "employees": rows, "totals": {
+        return {"period_days": (parsed_end - parsed_start).days + 1, "start_date": parsed_start.isoformat(), "end_date": parsed_end.isoformat(), "employees": rows, "totals": {
             "employees": len(rows), "active_employees": sum(1 for row in rows if row["last_activity_at"]),
             "document_uploads": sum(row["document_uploads"] for row in rows),
             "chat_sessions": sum(row["chat_sessions"] for row in rows), "ai_requests": sum(row["ai_requests"] for row in rows),
