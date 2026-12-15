@@ -71,6 +71,7 @@ export default function ChatPage() {
   const [renameTitle, setRenameTitle] = useState("");
   const [savingRename, setSavingRename] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportedAt, setExportedAt] = useState("");
 
   async function loadSessions() {
     try { setSessions((await getChatSessions()) ?? []); }
@@ -78,6 +79,10 @@ export default function ChatPage() {
     finally { setHistoryLoading(false); }
   }
   useEffect(() => { loadSessions(); }, []);
+
+  useEffect(() => {
+    setExportedAt(new Date().toLocaleString());
+  }, []);
 
   useEffect(() => {
     if (!exportingPdf) return;
@@ -251,7 +256,7 @@ export default function ChatPage() {
     <>
     <div id="chat-export-print" aria-hidden="true">
       <h1>{sessions.find(session => session.id === sessionId)?.title || "Enterprise GPT Conversation"}</h1>
-      <p className="print-meta">Exported from Enterprise GPT · {new Date().toLocaleString()}</p>
+      <p className="print-meta">Exported from Enterprise GPT{exportedAt ? ` · ${exportedAt}` : ""}</p>
       {messages.map((message, index) => (
         <section className="print-message" key={message.id || index}>
           <h2>{message.role === "user" ? "You" : "AI Assistant"}</h2>
