@@ -104,6 +104,7 @@ from pathlib import Path
 
 DOCUMENT_DIR = Path("documents")
 DOCUMENT_DIR.mkdir(parents=True, exist_ok=True)
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
 
 # =====================================================
@@ -363,8 +364,28 @@ async def upload_document(
     if not file.filename:
         raise HTTPException(status_code=400, detail="File name is missing")
 
-    if not file.filename.lower().endswith(".pdf"):
+    original_filename = Path(file.filename).name
+    if not original_filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported")
+
+    normalized_department = (department or "General").strip() or "General"
+    normalized_type = (document_type or "Other").strip()
+    normalized_access = (access_level or "Company").strip()
+    if len(normalized_department) > 80:
+        raise HTTPException(status_code=400, detail="Department must be 80 characters or fewer")
+    if normalized_type not in {"SOP", "Policy", "Process", "Guide", "Report", "Manual", "Other"}:
+        raise HTTPException(status_code=400, detail="Choose a valid document type")
+    if normalized_access not in {"Company", "Department", "Restricted"}:
+        raise HTTPException(status_code=400, detail="Choose a valid access metadata value")
+    if len((document_name or "").strip()) > 160:
+        raise HTTPException(status_code=400, detail="Document name must be 160 characters or fewer")
+    if len(description or "") > 1000:
+        raise HTTPException(status_code=400, detail="Description must be 1,000 characters or fewer")
+    if effective_date:
+        try:
+            date_type.fromisoformat(effective_date)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Effective date must use YYYY-MM-DD format")
 
     user_id = str(user.id)
     document_id = str(uuid.uuid4())
@@ -372,9 +393,13 @@ async def upload_document(
 
     if not contents:
         raise HTTPException(status_code=400, detail="Uploaded PDF is empty")
+    if len(contents) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="PDF exceeds the 20 MB upload limit")
+    if not contents.startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="The selected file is not a valid PDF")
 
-    storage_path = f"{user_id}/{document_id}_{file.filename}"
-    safe_filename = f"{user_id}_{document_id}_{file.filename}"
+    storage_path = f"{user_id}/{document_id}_{original_filename}"
+    safe_filename = f"{user_id}_{document_id}_{original_filename}"
     file_path = DOCUMENT_DIR / safe_filename
 
     storage_uploaded = False
@@ -391,26 +416,17 @@ async def upload_document(
         )
         storage_uploaded = True
 
-        normalized_department = (department or "General").strip()
-        if not normalized_department:
-            normalized_department = "General"
-        if len(normalized_department) > 80:
-            raise HTTPException(
-                status_code=400,
-                detail="Department must be 80 characters or fewer",
-            )
-
         supabase.table("documents").insert({
             "id": document_id,
             "user_id": user_id,
-            "file_name": file.filename,
-            "document_name": (document_name or file.filename).strip(),
+            "file_name": original_filename,
+            "document_name": (document_name or original_filename).strip(),
             "file_path": storage_path,
             "department": normalized_department,
-            "document_type": document_type,
-            "access_level": access_level,
+            "document_type": normalized_type,
+            "access_level": normalized_access,
             "effective_date": effective_date or None,
-            "description": description or None,
+            "description": (description or "").strip() or None,
             "status": "processing",
         }).execute()
         db_created = True
@@ -442,7 +458,7 @@ async def upload_document(
         return {
             "message": "Document uploaded successfully",
             "document_id": document_id,
-            "file_name": file.filename,
+            "file_name": original_filename,
             "pages": len(pages),
             "chunks": chunk_count,
         }
