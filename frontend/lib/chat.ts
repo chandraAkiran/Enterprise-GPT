@@ -184,24 +184,18 @@ export async function updateChatMessageFeedback(
         throw new Error("You are not logged in.");
     }
 
-    const {
-        data,
-        error
-    } = await supabase
-        .from("chat_messages")
-        .update({ feedback })
-        .eq("id", messageId)
-        .eq("session_id", sessionId)
-        .eq("user_id", user.id)
-        .select("id, feedback")
-        .maybeSingle();
+    const { data, error } = await supabase.rpc("set_chat_message_feedback", {
+        p_session_id: sessionId,
+        p_message_id: messageId,
+        p_feedback: feedback
+    });
 
     if (error) {
         throw new Error(error.message);
     }
 
     if (!data) {
-        throw new Error("Feedback was not saved: the assistant message could not be found for your account. Refresh the conversation and try again.");
+        throw new Error("Feedback was not saved. The message may not belong to your account, or the database migration has not been applied.");
     }
 
     return data;
