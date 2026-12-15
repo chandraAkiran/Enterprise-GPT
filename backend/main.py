@@ -348,6 +348,29 @@ def admin_update_employee_role(
 
 
 # =====================================================
+# DOCUMENT VERSION HELPERS
+# =====================================================
+
+def activate_document_version(document):
+    """Make a successfully indexed version current and remove sibling vectors from retrieval."""
+    document_id = str(document["id"])
+    group_id = str(document["document_group_id"])
+    siblings = fetch_all_rows(
+        supabase.table("documents")
+        .select("id,user_id")
+        .eq("document_group_id", group_id)
+        .neq("id", document_id)
+    )
+    for sibling in siblings:
+        delete_document(user_id=str(sibling["user_id"]), document_id=str(sibling["id"]))
+    if siblings:
+        supabase.table("documents").update({"is_current": False}).eq(
+            "document_group_id", group_id
+        ).neq("id", document_id).execute()
+    supabase.table("documents").update({"is_current": True}).eq("id", document_id).execute()
+
+
+# =====================================================
 # UPLOAD DOCUMENT
 # =====================================================
 
@@ -360,6 +383,7 @@ async def upload_document(
     access_level: str = Form("Company"),
     effective_date: str = Form(""),
     description: str = Form(""),
+    parent_document_id: str = Form(None),
     user=Depends(get_current_user),
 ):
     if not file.filename:
@@ -410,6 +434,31 @@ async def upload_document(
         print("Duplicate check error:", str(error))
         raise HTTPException(status_code=500, detail="Could not verify whether this PDF is a duplicate")
 
+    document_group_id = document_id
+    version_number = 1
+    if parent_document_id:
+        parent_result = (supabase.table("documents").select("*")
+            .eq("id", parent_document_id).maybe_single().execute())
+        parent = parent_result.data
+        if not parent:
+            raise HTTPException(status_code=404, detail="Original document not found")
+        if str(parent.get("user_id")) != user_id:
+            raise HTTPException(status_code=403, detail="Only the original uploader can add a new version")
+        if not parent.get("is_current", True):
+            raise HTTPException(status_code=409, detail="Select the current version to upload a revision")
+        document_group_id = str(parent.get("document_group_id") or parent["id"])
+        versions = fetch_all_rows(
+            supabase.table("documents").select("version_number")
+            .eq("document_group_id", document_group_id)
+        )
+        version_number = max([int(v.get("version_number") or 1) for v in versions] or [1]) + 1
+        # Keep the original document's classification when creating a revision.
+        normalized_department = parent.get("department") or normalized_department
+        normalized_type = parent.get("document_type") or normalized_type
+        normalized_access = parent.get("access_level") or normalized_access
+        document_name = parent.get("document_name") or document_name
+        description = parent.get("description") or description
+
     storage_path = f"{user_id}/{document_id}_{original_filename}"
     safe_filename = f"{user_id}_{document_id}_{original_filename}"
     file_path = DOCUMENT_DIR / safe_filename
@@ -442,6 +491,9 @@ async def upload_document(
             "status": "processing",
             "file_hash": file_hash,
             "processing_error": None,
+            "document_group_id": document_group_id,
+            "version_number": version_number,
+            "is_current": False,
         }).execute()
         db_created = True
 
@@ -469,9 +521,11 @@ async def upload_document(
             "status": "ready",
             "processing_error": None,
         }).eq("id", document_id).eq("user_id", user_id).execute()
+        activate_document_version({"id": document_id, "document_group_id": document_group_id})
 
         return {
-            "message": "Document uploaded successfully",
+            "message": "Document version uploaded successfully" if version_number > 1 else "Document uploaded successfully",
+            "version_number": version_number,
             "document_id": document_id,
             "file_name": original_filename,
             "pages": len(pages),
@@ -547,6 +601,7 @@ def retry_document_processing(document_id: str, user=Depends(get_current_user)):
                 "page_count": len(pages), "chunk_count": chunk_count,
                 "status": "ready", "processing_error": None,
             }).eq("id", document_id).eq("user_id", user_id).execute()
+            activate_document_version(document)
             return {"message": "Document processed successfully", "document_id": document_id,
                 "pages": len(pages), "chunks": chunk_count, "status": "ready"}
         except Exception as error:
