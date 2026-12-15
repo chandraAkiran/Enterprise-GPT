@@ -106,6 +106,42 @@ export default function AdminPage() {
     const failed = statuses.failed ?? 0;
     const processing = statuses.processing ?? 0;
 
+    // Charts are calculated from the actual records returned by the admin APIs.
+    const now = new Date();
+    const monthlyUploads = Array.from({ length: 6 }, (_, index) => {
+        const month = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
+        const key = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
+        return {
+            key,
+            label: month.toLocaleDateString(undefined, { month: "short" }),
+            value: documents.filter((document) => {
+                if (!document.created_at) return false;
+                const created = new Date(document.created_at);
+                return created.getFullYear() === month.getFullYear() && created.getMonth() === month.getMonth();
+            }).length,
+        };
+    });
+    const maxMonthlyUploads = Math.max(1, ...monthlyUploads.map((item) => item.value));
+    const departmentRows = (analytics?.departments ?? []).slice(0, 6);
+    const maxDepartmentDocuments = Math.max(1, ...departmentRows.map((item) => item.documents));
+    const totalStatusDocuments = ready + processing + failed + (statuses.other ?? 0);
+    const statusSegments = [
+        { label: "Ready", value: ready, color: "#10b981" },
+        { label: "Processing", value: processing, color: "#f59e0b" },
+        { label: "Failed", value: failed, color: "#ef4444" },
+        { label: "Other", value: statuses.other ?? 0, color: "#94a3b8" },
+    ];
+    let statusOffset = 0;
+    const statusGradient = statusSegments.map((segment) => {
+        const start = statusOffset;
+        statusOffset += totalStatusDocuments ? segment.value / totalStatusDocuments * 100 : 0;
+        return `${segment.color} ${start}% ${statusOffset}%`;
+    }).join(", ");
+    const roleCounts = [
+        { label: "Employees", value: employees.filter((employee) => employee.role === "user").length, color: "bg-indigo-500" },
+        { label: "Admins", value: employees.filter((employee) => employee.role === "admin").length, color: "bg-violet-500" },
+    ];
+
     return (
         <main className="min-h-full bg-slate-50 p-5 md:p-8">
             <div className="mx-auto max-w-[1500px]">
@@ -147,6 +183,89 @@ export default function AdminPage() {
                             <div><p className="text-sm text-slate-500">{item.label}</p><p className="mt-1 text-2xl font-semibold text-slate-950">{number(item.value)}</p></div>
                         </div>
                     ))}
+                </section>
+
+                <section className="mt-7 grid gap-5 xl:grid-cols-2">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                        <div className="flex items-start justify-between gap-3">
+                            <div><h2 className="text-lg font-semibold text-slate-950">Document upload trend</h2><p className="mt-1 text-sm text-slate-500">Uploads per month · last six months</p></div>
+                            <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">Live records</span>
+                        </div>
+                        {documents.length === 0 ? (
+                            <div className="mt-6 flex h-44 items-center justify-center rounded-xl bg-slate-50 text-sm text-slate-400">No document records available to chart yet.</div>
+                        ) : (
+                            <div className="mt-6">
+                                <div className="flex h-44 items-end gap-3 border-b border-slate-100 pb-2">
+                                    {monthlyUploads.map((item) => (
+                                        <div key={item.key} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
+                                            <span className="text-xs font-semibold text-slate-600">{item.value}</span>
+                                            <div className="flex w-full items-end" style={{ height: "78%" }}>
+                                                <div title={`${item.label}: ${item.value} uploads`} className="w-full rounded-t-md bg-indigo-500 transition-all" style={{ height: `${item.value / maxMonthlyUploads * 100}%`, minHeight: item.value ? "4px" : "0" }} />
+                                            </div>
+                                            <span className="text-xs text-slate-400">{item.label}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                                <p className="mt-3 text-xs text-slate-400">Based on document created_at timestamps returned by the admin documents API.</p>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                        <h2 className="text-lg font-semibold text-slate-950">Document status distribution</h2>
+                        <p className="mt-1 text-sm text-slate-500">Current processing status across company documents.</p>
+                        {totalStatusDocuments === 0 ? (
+                            <div className="mt-6 flex h-44 items-center justify-center rounded-xl bg-slate-50 text-sm text-slate-400">No processing status data available yet.</div>
+                        ) : (
+                            <div className="mt-6 flex flex-col items-center gap-6 sm:flex-row">
+                                <div className="relative h-40 w-40 shrink-0 rounded-full" style={{ background: `conic-gradient(${statusGradient})` }}>
+                                    <div className="absolute inset-5 flex flex-col items-center justify-center rounded-full bg-white">
+                                        <span className="text-2xl font-bold text-slate-950">{number(totalStatusDocuments)}</span>
+                                        <span className="text-xs text-slate-400">Documents</span>
+                                    </div>
+                                </div>
+                                <div className="w-full space-y-3">
+                                    {statusSegments.map((segment) => (
+                                        <div key={segment.label} className="flex items-center justify-between gap-3 text-sm">
+                                            <span className="flex items-center gap-2 text-slate-600"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: segment.color }} />{segment.label}</span>
+                                            <span className="font-semibold tabular-nums text-slate-900">{number(segment.value)} <span className="font-normal text-slate-400">({Math.round(segment.value / totalStatusDocuments * 100)}%)</span></span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                        <h2 className="text-lg font-semibold text-slate-950">Documents by department</h2>
+                        <p className="mt-1 text-sm text-slate-500">Departments with the most documents.</p>
+                        {departmentRows.length === 0 ? (
+                            <div className="mt-6 flex h-36 items-center justify-center rounded-xl bg-slate-50 text-sm text-slate-400">Department statistics will appear when documents are available.</div>
+                        ) : (
+                            <div className="mt-6 space-y-4">
+                                {departmentRows.map((item) => (
+                                    <div key={item.department}>
+                                        <div className="mb-1.5 flex justify-between gap-3 text-sm"><span className="truncate font-medium text-slate-700">{item.department}</span><span className="tabular-nums text-slate-500">{number(item.documents)}</span></div>
+                                        <div className="h-2.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-violet-500" style={{ width: `${item.documents / maxDepartmentDocuments * 100}%` }} /></div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                        <h2 className="text-lg font-semibold text-slate-950">Account roles</h2>
+                        <p className="mt-1 text-sm text-slate-500">Current employee and administrator distribution.</p>
+                        <div className="mt-6 space-y-5">
+                            {roleCounts.map((item) => (
+                                <div key={item.label}>
+                                    <div className="mb-1.5 flex justify-between text-sm"><span className="font-medium text-slate-700">{item.label}</span><span className="tabular-nums text-slate-500">{number(item.value)}</span></div>
+                                    <div className="h-3 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${item.color}`} style={{ width: `${employees.length ? item.value / employees.length * 100 : 0}%` }} /></div>
+                                </div>
+                            ))}
+                        </div>
+                        <p className="mt-4 text-xs text-slate-400">Based on employee profiles returned by the protected employee management API.</p>
+                    </div>
                 </section>
 
                 <section className="mt-7 grid gap-5 xl:grid-cols-[1.35fr_1fr]">
