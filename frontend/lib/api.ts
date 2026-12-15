@@ -844,7 +844,12 @@ export interface DepartmentAnalytics {
         chunks: number;
         chat_sessions: number;
         chat_messages: number;
+        active_chat_users?: number;
     };
+    usage_by_day?: Array<{
+        date: string;
+        sessions: number;
+    }>;
     status_counts: Record<string, number>;
     departments: Array<{
         department: string;
