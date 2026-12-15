@@ -582,7 +582,7 @@ async def upload_document(
         # Keep the source PDF in private storage so indexing can be retried.
 
         raise HTTPException(status_code=500, detail="Document upload or processing failed. Please try again later.",
-))
+)
 
     finally:
         if file_path.exists():

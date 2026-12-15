@@ -14,8 +14,7 @@ from config import (
 
 llm = ChatGoogleGenerativeAI(
     model=GEMINI_MODEL,
-    google_api_key=GEMINI_API_KEY,
-    temperature=0
+    google_api_key=GEMINI_API_KEY
 )
 
 
