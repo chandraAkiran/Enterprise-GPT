@@ -116,6 +116,7 @@ class ChatRequest(BaseModel):
     question: str
     provider: str = "gemini"
     department: str = "All Departments"
+    conversation_history: list[dict] | None = None
 
 
 # =====================================================
@@ -167,6 +168,22 @@ def record_admin_audit(actor_id: str, action: str, target_type: str,
         # Audit persistence is best-effort so an audit-table outage does not
         # turn an already-completed administrative action into a false failure.
         print("Admin audit log error:", str(error))
+
+
+def validate_conversation_history(history: list[dict] | None) -> list[dict]:
+    """Accept only recent plain-text user/assistant turns; never accept system/tool roles."""
+    safe_messages = []
+    for item in (history or [])[-10:]:
+        if not isinstance(item, dict):
+            continue
+        role = item.get("role")
+        content = item.get("content")
+        if role not in {"user", "assistant"} or not isinstance(content, str):
+            continue
+        content = content.strip()
+        if content:
+            safe_messages.append({"role": role, "content": content[:4000]})
+    return safe_messages
 
 
 def validate_provider(
@@ -869,6 +886,7 @@ def agent_chat(
             user_id=user_id,
             provider=provider,
             department=request.department,
+            conversation_history=validate_conversation_history(request.conversation_history),
         )
         record_ai_usage(
             user_id=user_id,
@@ -1022,6 +1040,7 @@ def agent_chat_stream(
                 user_id=user_id,
                 provider=provider,
                 department=request.department,
+                conversation_history=validate_conversation_history(request.conversation_history),
             )
 
             for event in response_stream:
