@@ -1145,9 +1145,10 @@ def admin_department_analytics(
 
         sessions_result = (
             supabase.table("chat_sessions")
-            .select("id", count="exact")
+            .select("id, created_at, user_id")
             .execute()
         )
+        sessions = sessions_result.data or []
         messages_result = (
             supabase.table("chat_messages")
             .select("id", count="exact")
@@ -1182,6 +1183,39 @@ def admin_department_analytics(
             departments.values(),
             key=lambda item: (-item["documents"], item["department"].lower()),
         )
+
+        # Aggregate persisted chat sessions into a daily activity series.
+        # This reports session counts only; token/cost/latency metrics are not
+        # inferred because those events are not currently persisted.
+        from datetime import datetime, timedelta, timezone
+        today = datetime.now(timezone.utc).date()
+        usage_by_day = []
+        for days_ago in range(13, -1, -1):
+            day = today - timedelta(days=days_ago)
+            count_for_day = 0
+            for session in sessions:
+                created_at = session.get("created_at")
+                if not created_at:
+                    continue
+                try:
+                    session_day = datetime.fromisoformat(
+                        created_at.replace("Z", "+00:00")
+                    ).date()
+                    if session_day == day:
+                        count_for_day += 1
+                except (TypeError, ValueError):
+                    continue
+            usage_by_day.append({
+                "date": day.isoformat(),
+                "sessions": count_for_day,
+            })
+
+        active_chat_users = len({
+            session.get("user_id")
+            for session in sessions
+            if session.get("user_id")
+        })
+
         recent_documents = sorted(
             documents,
             key=lambda item: item.get("created_at") or "",
@@ -1194,11 +1228,13 @@ def admin_department_analytics(
                 "departments": len(department_rows),
                 "pages": total_pages,
                 "chunks": total_chunks,
-                "chat_sessions": sessions_result.count or 0,
+                "chat_sessions": len(sessions),
                 "chat_messages": messages_result.count or 0,
+                "active_chat_users": active_chat_users,
             },
             "status_counts": status_counts,
             "departments": department_rows,
+            "usage_by_day": usage_by_day,
             "recent_documents": recent_documents,
         }
     except Exception as error:
