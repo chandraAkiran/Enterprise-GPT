@@ -65,6 +65,7 @@ export default function ChatPage() {
   const [provider, setProvider] = useState<LLMProvider>("gemini");
   const [department, setDepartment] = useState("All Departments");
   const [error, setError] = useState("");
+  const [copiedMessage, setCopiedMessage] = useState<number | null>(null);
 
   async function loadSessions() {
     try { setSessions((await getChatSessions()) ?? []); }
@@ -82,6 +83,16 @@ export default function ChatPage() {
       setMessages((data ?? []).map((m: { role: "user" | "assistant"; content: string }) => ({ role: m.role, content: m.content })));
     } catch (err) { setError(err instanceof Error ? err.message : "Unable to load conversation"); }
     finally { setHistoryLoading(false); }
+  }
+
+  async function copyAnswer(content: string, index: number) {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedMessage(index);
+      window.setTimeout(() => setCopiedMessage(current => current === index ? null : current), 1800);
+    } catch {
+      setError("Unable to copy the answer. Check your browser clipboard permissions.");
+    }
   }
 
   function startNewChat() {
@@ -148,7 +159,7 @@ export default function ChatPage() {
             {messages.length === 0 ? <div className="pt-10 md:pt-20">
               <div className="mx-auto max-w-2xl text-center"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-2xl text-white shadow-lg shadow-blue-200">✦</div><h2 className="mt-5 text-3xl font-bold tracking-tight">What would you like to know?</h2><p className="mt-2 text-slate-500">Search company knowledge across departments. Choose a department only when you want to narrow your search.</p></div>
               <div className="mt-9 grid gap-3 sm:grid-cols-2">{suggestions.map(s => <button key={s} onClick={() => setQuestion(s)} className="rounded-xl border border-slate-200 bg-white p-4 text-left text-sm text-slate-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50/40">{s}<span className="mt-2 block text-xs text-slate-400">Suggested question ↗</span></button>)}</div>
-            </div> : messages.map((m, i) => <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}><article className={m.role === "user" ? "max-w-[85%] rounded-2xl rounded-br-md bg-slate-900 px-5 py-4 text-white shadow-sm" : "max-w-[90%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-5 py-4 shadow-sm"}><div>{m.content ? <MarkdownMessage content={m.content} /> : (loading && i === messages.length - 1 ? <p className="text-sm text-slate-500">Searching company knowledge…</p> : null)}</div>{!!m.sources?.length && <div className="mt-4 border-t border-slate-100 pt-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Sources</p><div className="flex flex-wrap gap-2">{m.sources.map((source, j) => <span key={j} className="rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600">{source.source} · Page {source.page}</span>)}</div></div>}</article></div>)}
+            </div> : messages.map((m, i) => <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}><article className={m.role === "user" ? "max-w-[85%] rounded-2xl rounded-br-md bg-slate-900 px-5 py-4 text-white shadow-sm" : "max-w-[90%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-5 py-4 shadow-sm"}><div>{m.content ? <MarkdownMessage content={m.content} /> : (loading && i === messages.length - 1 ? <p className="text-sm text-slate-500">Searching company knowledge…</p> : null)}</div>{m.role === "assistant" && !!m.content && <div className="mt-3 flex items-center justify-end border-t border-slate-100 pt-2"><button type="button" onClick={() => copyAnswer(m.content, i)} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800">{copiedMessage === i ? "✓ Copied" : "Copy answer"}</button></div>}{!!m.sources?.length && <div className="mt-4 border-t border-slate-100 pt-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Sources used</p><div className="grid gap-2 sm:grid-cols-2">{m.sources.map((source, j) => <div key={`${source.source}-${source.page}-${j}`} className="flex min-w-0 items-start gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2"><span className="mt-0.5 text-blue-600">↗</span><span className="min-w-0 text-xs text-slate-700"><span className="block truncate font-medium" title={source.source}>{source.source}</span><span className="mt-0.5 block text-slate-500">Page {source.page}</span></span></div>)}</div></div>}</article></div>)}
             {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           </div>
         </div>
