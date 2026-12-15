@@ -8,12 +8,13 @@ import {
     adminDeleteDocument,
     getAdminAnalytics,
     getAdminAIUsage,
+    getAdminAnswerFeedback,
     getAdminAuditLogs,
     getAdminEmployeeActivity,
     getAdminDocuments,
     getAdminEmployees,
 } from "../../lib/api";
-import type { AdminAuditLog, AIUsageAnalytics, DepartmentAnalytics, EmployeeActivityAnalytics, EmployeeProfile } from "../../lib/api";
+import type { AdminAuditLog, AIUsageAnalytics, AnswerFeedbackAnalytics, DepartmentAnalytics, EmployeeActivityAnalytics, EmployeeProfile } from "../../lib/api";
 
 interface AdminDocument {
     id: string;
@@ -33,6 +34,8 @@ export default function AdminPage() {
     const router = useRouter();
     const [analytics, setAnalytics] = useState<DepartmentAnalytics | null>(null);
     const [aiUsage, setAiUsage] = useState<AIUsageAnalytics | null>(null);
+    const [answerFeedback, setAnswerFeedback] = useState<AnswerFeedbackAnalytics | null>(null);
+    const [answerFeedbackError, setAnswerFeedbackError] = useState("");
     const [employeeActivity, setEmployeeActivity] = useState<EmployeeActivityAnalytics | null>(null);
     const [employeeActivityError, setEmployeeActivityError] = useState("");
     const [activitySearch, setActivitySearch] = useState("");
@@ -69,14 +72,17 @@ export default function AdminPage() {
             setEmail(user.email ?? "");
 
             // All organization-wide data is fetched through admin-protected backend APIs.
-            const [metrics, usageMetrics, employeeData, documentData] = await Promise.all([
+            const [metrics, usageMetrics, feedbackMetrics, employeeData, documentData] = await Promise.all([
                 getAdminAnalytics(),
                 getAdminAIUsage(),
+                getAdminAnswerFeedback(),
                 getAdminEmployees(),
                 getAdminDocuments(),
             ]);
             setAnalytics(metrics);
             setAiUsage(usageMetrics);
+            setAnswerFeedback(feedbackMetrics);
+            setAnswerFeedbackError("");
             setEmployees(employeeData.employees ?? []);
             setDocuments(documentData.documents ?? []);
             try { setEmployeeActivityError(""); setEmployeeActivity(await getAdminEmployeeActivity()); } catch (activityErr) { setEmployeeActivity(null); setEmployeeActivityError(activityErr instanceof Error ? activityErr.message : "Employee activity is unavailable."); }
@@ -267,6 +273,10 @@ export default function AdminPage() {
     const aiDailyActivity = aiUsage?.daily_usage ?? [];
     const maxAIRequests = Math.max(1, ...aiDailyActivity.map((item) => item.requests));
     const aiTotals = aiUsage?.totals;
+    const feedbackTotals = answerFeedback?.totals;
+    const maxFeedbackDaily = Math.max(1, ...(answerFeedback?.daily_feedback ?? []).map((item) => item.helpful + item.not_helpful));
+    const maxFeedbackDepartment = Math.max(1, ...(answerFeedback?.departments ?? []).map((item) => item.responses));
+
 
     return (
         <main className="min-h-full bg-slate-50 p-5 md:p-8">
@@ -486,6 +496,29 @@ export default function AdminPage() {
                             <Link href="/documents" className="flex items-center justify-between rounded-xl border border-slate-200 p-4 hover:border-indigo-300 hover:bg-indigo-50/40"><div><p className="font-semibold text-slate-800">Knowledge library</p><p className="mt-1 text-xs text-slate-500">Upload and review shared company documents.</p></div><span className="text-slate-400">→</span></Link>
                         </div>
                     </div>
+                </section>
+
+                <section className="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="border-b border-slate-100 p-6"><h2 className="text-lg font-semibold text-slate-950">AI answer quality</h2><p className="mt-1 text-sm text-slate-500">Employee feedback on assistant answers · last 30 days · saved feedback records.</p></div>
+                    {answerFeedbackError ? <p role="status" className="p-6 text-sm text-amber-700">Answer feedback analytics unavailable: {answerFeedbackError}</p> : answerFeedback ? <>
+                        <div className="grid gap-3 border-b border-slate-100 p-6 sm:grid-cols-2 lg:grid-cols-4">
+                            <div className="rounded-xl bg-emerald-50 p-4"><p className="text-xs font-medium text-emerald-800">👍 Helpful</p><p className="mt-1 text-2xl font-bold text-emerald-900">{number(feedbackTotals?.helpful ?? 0)}</p></div>
+                            <div className="rounded-xl bg-rose-50 p-4"><p className="text-xs font-medium text-rose-800">👎 Not helpful</p><p className="mt-1 text-2xl font-bold text-rose-900">{number(feedbackTotals?.not_helpful ?? 0)}</p></div>
+                            <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs font-medium text-slate-600">No feedback</p><p className="mt-1 text-2xl font-bold text-slate-900">{number(feedbackTotals?.no_feedback ?? 0)}</p></div>
+                            <div className="rounded-xl bg-indigo-50 p-4"><p className="text-xs font-medium text-indigo-800">Positive feedback rate</p><p className="mt-1 text-2xl font-bold text-indigo-900">{feedbackTotals?.positive_rate == null ? "—" : `${feedbackTotals.positive_rate}%`}</p><p className="mt-1 text-xs text-indigo-700">{number(feedbackTotals?.rated_responses ?? 0)} rated responses</p></div>
+                        </div>
+                        <div className="grid gap-6 border-b border-slate-100 p-6 xl:grid-cols-2">
+                            <div><h3 className="text-sm font-semibold text-slate-800">Daily feedback trend</h3><p className="mt-1 text-xs text-slate-500">Helpful and not helpful ratings per day.</p>
+                                <div className="mt-5 flex h-40 items-end gap-1 border-b border-slate-100 pb-2">{answerFeedback.daily_feedback.map((item) => <div key={item.date} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-0.5" title={`${item.date}: ${item.helpful} helpful, ${item.not_helpful} not helpful`}><div className="w-full rounded-t-sm bg-emerald-500" style={{ height: `${item.helpful / maxFeedbackDaily * 100}%`, minHeight: item.helpful ? "2px" : "0" }} /><div className="w-full bg-rose-400" style={{ height: `${item.not_helpful / maxFeedbackDaily * 100}%`, minHeight: item.not_helpful ? "2px" : "0" }} /></div>)}</div>
+                                <div className="mt-3 flex gap-4 text-xs text-slate-500"><span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500" />Helpful</span><span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-rose-400" />Not helpful</span><span className="ml-auto">30 days</span></div>
+                            </div>
+                            <div><h3 className="text-sm font-semibold text-slate-800">Feedback by department</h3><p className="mt-1 text-xs text-slate-500">Assistant responses by employee department.</p><div className="mt-5 space-y-4">
+                                {answerFeedback.departments.slice(0, 7).map((item) => <div key={item.department}><div className="mb-1 flex justify-between gap-3 text-xs"><span className="truncate font-medium text-slate-700">{item.department}</span><span className="text-slate-500">{number(item.helpful)} 👍 · {number(item.not_helpful)} 👎</span></div><div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100"><div className="bg-emerald-500" style={{ width: `${item.helpful / maxFeedbackDepartment * 100}%` }} /><div className="bg-rose-400" style={{ width: `${item.not_helpful / maxFeedbackDepartment * 100}%` }} /><div className="bg-slate-300" style={{ width: `${item.no_feedback / maxFeedbackDepartment * 100}%` }} /></div></div>)}
+                                {answerFeedback.departments.length === 0 && <p className="text-sm text-slate-400">No assistant responses in this period.</p>}
+                            </div></div>
+                        </div>
+                        <p className="px-6 py-3 text-xs text-slate-400">Period: {date(answerFeedback.start_date)} – {date(answerFeedback.end_date)}. Positive rate = helpful ÷ (helpful + not helpful); unrated responses are excluded.</p>
+                    </> : <p className="p-6 text-sm text-slate-500">Loading answer feedback…</p>}
                 </section>
 
                 <section className="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
