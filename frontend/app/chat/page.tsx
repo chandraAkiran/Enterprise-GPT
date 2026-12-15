@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { streamAgentChat, Source, LLMProvider } from "@/lib/api";
-import { createChatSession, generateConversationTitle, saveChatMessage, updateChatMessage, updateChatSessionTitle, deleteChatSession, getChatSessions, getChatMessages } from "@/lib/chat";
+import { createChatSession, generateConversationTitle, saveChatMessage, updateChatMessage, updateChatMessageFeedback, updateChatSessionTitle, deleteChatSession, getChatSessions, getChatMessages } from "@/lib/chat";
 
 interface Message { id?: string; role: "user" | "assistant"; content: string; sources?: Source[]; feedback?: "helpful" | "not_helpful" | null; }
 interface ChatSession { id: string; title: string; created_at?: string; }
