@@ -142,7 +142,7 @@ def ask_question(
 
     results = search_documents(
         query_embedding=query_embedding,
-        user_id=user_id,
+        user_id=None,
         top_k=TOP_K
     )
 
