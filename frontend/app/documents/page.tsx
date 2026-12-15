@@ -1,12 +1,15 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { deleteDocument, getDocuments, uploadDocument } from "@/lib/api";
+import { adminDeleteDocument, getDocuments, uploadDocument } from "@/lib/api";
+import { createClient } from "@/lib/supabase/client";
 
 const departments = ["Engineering", "HR", "Delivery", "Finance", "Sales", "Operations", "IT", "Legal", "General"];
 const types = ["SOP", "Policy", "Process", "Guide", "Report", "Manual", "Other"];
 
 export default function DocumentsPage() {
   const [documents, setDocuments] = useState<any[]>([]);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [selectedDocument, setSelectedDocument] = useState<any | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
   const [department, setDepartment] = useState("Engineering");
@@ -24,10 +27,21 @@ export default function DocumentsPage() {
     try { setDocuments((await getDocuments()).documents || []); }
     catch (e: any) { setError(e.message || "Unable to load documents"); }
   }
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => {
+    refresh();
+    async function loadRole() {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+      setIsAdmin(profile?.role === "admin");
+    }
+    void loadRole();
+  }, []);
 
   const rows = useMemo(() => documents.filter(d =>
-    (d.file_name || "").toLowerCase().includes(search.toLowerCase()) &&
+    [d.file_name, d.document_name, d.description, d.document_type, d.department]
+      .some(value => String(value || "").toLowerCase().includes(search.toLowerCase())) &&
     (filter === "All Departments" || (d.department || "General") === filter)
   ), [documents, search, filter]);
 
@@ -56,7 +70,7 @@ export default function DocumentsPage() {
 
   async function remove(id: string) {
     if (!window.confirm("Delete this document?")) return;
-    try { await deleteDocument(id); await refresh(); }
+    try { await adminDeleteDocument(id); await refresh(); setSelectedDocument(null); }
     catch (e: any) { setError(e.message || "Delete failed"); }
   }
 
@@ -84,7 +98,17 @@ export default function DocumentsPage() {
       </form>
     </section>
     <section className={panel + " mt-5"}><div className="flex flex-col justify-between gap-3 md:flex-row md:items-center"><div><h2 className="text-xl font-semibold text-slate-950">Uploaded Documents</h2><p className="mt-1 text-sm text-slate-500">Search documents and filter by owning department.</p></div><div className="flex gap-2"><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search documents…" className="min-w-0 rounded-lg border px-3 py-2 text-sm" /><select value={filter} onChange={e => setFilter(e.target.value)} className="rounded-lg border bg-white px-3 py-2 text-sm"><option>All Departments</option>{departments.map(v => <option key={v}>{v}</option>)}</select></div></div>
-      <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Document Name","Department","Pages","Chunks","Status","Uploaded On","Action"].map(v => <th key={v} className="px-3 py-3">{v}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{rows.map(d => <tr key={d.id}><td className="px-3 py-3 font-medium">{d.file_name}</td><td className="px-3 py-3">{d.department || "General"}</td><td className="px-3 py-3">{d.page_count ?? "—"}</td><td className="px-3 py-3">{d.chunk_count ?? "—"}</td><td className="px-3 py-3">{d.status || "Unknown"}</td><td className="px-3 py-3 text-slate-500">{d.created_at ? new Date(d.created_at).toLocaleString() : "—"}</td><td className="px-3 py-3"><button onClick={() => remove(d.id)} className="text-red-600 hover:underline">Delete</button></td></tr>)}</tbody></table>{rows.length === 0 && <p className="p-8 text-center text-sm text-slate-500">No matching documents.</p>}</div>
+      <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Document","Type","Department","Effective Date","Pages","Status","Uploaded On",...(isAdmin ? ["Action"] : [])].map(v => <th key={v} className="px-3 py-3">{v}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{rows.map(d => <tr key={d.id}><td className="px-3 py-3"><button onClick={() => setSelectedDocument(d)} className="text-left font-semibold text-blue-700 hover:underline">{d.document_name || d.file_name}</button><p className="mt-0.5 max-w-xs truncate text-xs text-slate-400">{d.description || d.file_name}</p></td><td className="px-3 py-3">{d.document_type || "Other"}</td><td className="px-3 py-3">{d.department || "General"}</td><td className="px-3 py-3">{d.effective_date || "—"}</td><td className="px-3 py-3">{d.page_count ?? "—"}</td><td className="px-3 py-3"><span className={"rounded-full px-2.5 py-1 text-xs font-semibold " + (d.status === "ready" ? "bg-emerald-50 text-emerald-700" : d.status === "failed" ? "bg-red-50 text-red-700" : d.status === "processing" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600")}>{d.status || "Unknown"}</span></td><td className="px-3 py-3 text-slate-500">{d.created_at ? new Date(d.created_at).toLocaleDateString() : "—"}</td>{isAdmin && <td className="px-3 py-3"><button onClick={() => remove(d.id)} className="text-red-600 hover:underline">Delete</button></td>}</tr>)}</tbody></table>{rows.length === 0 && <p className="p-8 text-center text-sm text-slate-500">No matching documents.</p>}</div>
     </section>
+    {selectedDocument && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="document-details-title" onClick={() => setSelectedDocument(null)}>
+      <section className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-widest text-slate-400">Document details</p><h2 id="document-details-title" className="mt-2 text-xl font-bold text-slate-950">{selectedDocument.document_name || selectedDocument.file_name}</h2></div><button onClick={() => setSelectedDocument(null)} className="rounded-lg border px-3 py-1.5 text-sm">Close</button></div>
+        <dl className="mt-5 grid grid-cols-2 gap-4 text-sm">
+          {[["File name", selectedDocument.file_name],["Type", selectedDocument.document_type || "Other"],["Department", selectedDocument.department || "General"],["Access metadata", selectedDocument.access_level || "Company"],["Effective date", selectedDocument.effective_date || "—"],["Status", selectedDocument.status || "Unknown"],["Pages", selectedDocument.page_count ?? "—"],["Knowledge chunks", selectedDocument.chunk_count ?? "—"],["Uploaded", selectedDocument.created_at ? new Date(selectedDocument.created_at).toLocaleString() : "—"]].map(([label,value]) => <div key={String(label)}><dt className="text-xs font-medium uppercase text-slate-400">{label}</dt><dd className="mt-1 break-words font-medium text-slate-800">{String(value)}</dd></div>)}
+        </dl>
+        <div className="mt-5 border-t pt-4"><p className="text-xs font-semibold uppercase text-slate-400">Description</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{selectedDocument.description || "No description provided."}</p></div>
+        {!isAdmin && <p className="mt-4 text-xs text-slate-500">Contact an administrator if this document needs to be removed.</p>}
+      </section>
+    </div>}
   </div></main>;
 }
