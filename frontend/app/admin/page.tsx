@@ -37,6 +37,9 @@ export default function AdminPage() {
     const [auditPage, setAuditPage] = useState(0);
     const [auditHasMore, setAuditHasMore] = useState(false);
     const [auditLoading, setAuditLoading] = useState(false);
+    const [auditAction, setAuditAction] = useState("");
+    const [auditStartDate, setAuditStartDate] = useState("");
+    const [auditEndDate, setAuditEndDate] = useState("");
     const [employees, setEmployees] = useState<EmployeeProfile[]>([]);
     const [documents, setDocuments] = useState<AdminDocument[]>([]);
     const [email, setEmail] = useState("");
@@ -96,7 +99,7 @@ export default function AdminPage() {
         setAuditLoading(true);
         setAuditError("");
         try {
-            const result = await getAdminAuditLogs(nextPage * 25, 25);
+            const result = await getAdminAuditLogs(nextPage * 25, 25, { action: auditAction, startDate: auditStartDate, endDate: auditEndDate });
             setAuditLogs(result.audit_logs ?? []);
             setAuditPage(nextPage);
             setAuditHasMore(result.has_more ?? false);
@@ -411,6 +414,12 @@ export default function AdminPage() {
                     <div className="border-b border-slate-100 p-6">
                         <h2 className="text-lg font-semibold text-slate-950">Admin audit trail</h2>
                         <p className="mt-1 text-sm text-slate-500">Recent administrator role changes and document deletions.</p>
+                        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_auto]">
+                            <select aria-label="Filter audit action" value={auditAction} onChange={(event) => setAuditAction(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="">All actions</option><option value="employee_role_changed">Employee role changed</option><option value="document_deleted">Document deleted</option></select>
+                            <input aria-label="Audit start date" type="date" value={auditStartDate} onChange={(event) => setAuditStartDate(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                            <input aria-label="Audit end date" type="date" value={auditEndDate} onChange={(event) => setAuditEndDate(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                            <button type="button" disabled={auditLoading} onClick={() => void changeAuditPage(0)} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{auditLoading ? "Applying…" : "Apply filters"}</button>
+                        </div>
                     </div>
                     {auditError && <div role="status" className="border-b border-amber-200 bg-amber-50 px-6 py-3 text-sm text-amber-800">Audit history is unavailable. Apply the admin audit-log migration and verify the backend table permissions. Other administration data remains available. <span className="text-xs">{auditError}</span></div>}
                     <div className="overflow-x-auto">
