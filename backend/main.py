@@ -108,6 +108,7 @@ DOCUMENT_DIR.mkdir(parents=True, exist_ok=True)
 class ChatRequest(BaseModel):
     question: str
     provider: str = "gemini"
+    department: str = "All Departments"
 
 
 # =====================================================
@@ -499,6 +500,7 @@ def agent_chat(
             question=request.question,
             user_id=user_id,
             provider=provider,
+            department=request.department,
         )
 
 
