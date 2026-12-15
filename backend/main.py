@@ -253,6 +253,7 @@ async def upload_document(
             embeddings=embeddings,
             user_id=user_id,
             document_id=document_id,
+            department=normalized_department,
         )
 
         supabase.table("documents").update({
