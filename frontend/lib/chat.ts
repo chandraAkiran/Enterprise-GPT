@@ -38,6 +38,39 @@ export async function createChatSession(
 }
 
 
+export async function updateChatSessionTitle(
+    sessionId: string,
+    title: string
+) {
+    const supabase = createClient();
+
+    const {
+        data: { user }
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+        throw new Error("You are not logged in.");
+    }
+
+    const {
+        data,
+        error
+    } = await supabase
+        .from("chat_sessions")
+        .update({ title: title.trim() })
+        .eq("id", sessionId)
+        .eq("user_id", user.id)
+        .select()
+        .single();
+
+    if (error) {
+        throw new Error(error.message);
+    }
+
+    return data;
+}
+
+
 // =====================================================
 // SAVE CHAT MESSAGE
 // =====================================================
