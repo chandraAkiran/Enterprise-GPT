@@ -20,6 +20,9 @@ export default function DocumentsPage() {
     const [file, setFile] =
         useState<File | null>(null);
 
+    const [department, setDepartment] =
+        useState("General");
+
     const [loading, setLoading] =
         useState(false);
 
@@ -190,6 +193,27 @@ export default function DocumentsPage() {
                     gap-4
                     flex-wrap
                 ">
+
+                    <div className="flex flex-col gap-2">
+                        <label htmlFor="department" className="text-sm font-medium text-gray-700">
+                            Department
+                        </label>
+                        <select
+                            id="department"
+                            value={department}
+                            onChange={(event) => setDepartment(event.target.value)}
+                            className="border rounded-lg p-3 min-w-52"
+                        >
+                            <option>General</option>
+                            <option>Human Resources</option>
+                            <option>Engineering</option>
+                            <option>Sales</option>
+                            <option>Finance</option>
+                            <option>Legal</option>
+                            <option>Operations</option>
+                            <option>Information Technology</option>
+                        </select>
+                    </div>
 
                     <input
                         type="file"
