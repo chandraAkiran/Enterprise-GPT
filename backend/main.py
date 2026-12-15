@@ -371,6 +371,7 @@ def chat_stream(
     user_id = str(
         user.id
     )
+    access_scope = get_user_access_scope(user)
 
 
     # -------------------------------------------------
@@ -464,6 +465,7 @@ def agent_chat(
     user_id = str(
         user.id
     )
+    access_scope = get_user_access_scope(user)
 
 
     # -------------------------------------------------
@@ -600,6 +602,7 @@ def agent_chat_stream(
     user_id = str(
         user.id
     )
+    access_scope = get_user_access_scope(user)
 
 
     # -------------------------------------------------
@@ -708,24 +711,10 @@ def get_documents(
     try:
 
         access_scope = get_user_access_scope(user)
-        query = (
-            supabase
-            .table("documents")
-            .select("*")
-            .order(
-                "created_at",
-                desc=True
-            )
-            .execute()
-        )
+        query = supabase.table("documents").select("*")
         if not access_scope["is_admin"]:
-            query = (
-                supabase.table("documents")
-                .select("*")
-                .eq("department", access_scope["department"])
-                .order("created_at", desc=True)
-            )
-        result = query.execute()
+            query = query.eq("department", access_scope["department"])
+        result = query.order("created_at", desc=True).execute()
 
         return {
             "documents":
