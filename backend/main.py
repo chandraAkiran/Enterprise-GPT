@@ -442,13 +442,13 @@ def chat(
         )
 
 
+    started_at = time.perf_counter()
     try:
 
         # ---------------------------------------------
         # Ask RAG engine
         # ---------------------------------------------
 
-        started_at = time.perf_counter()
         result = ask_question(
             question=request.question,
             user_id=user_id,
@@ -477,7 +477,16 @@ def chat(
             "Chat error:",
             str(error),
         )
-
+        record_ai_usage(
+            user_id=user_id,
+            route="/chat",
+            provider="gemini",
+            model="configured",
+            latency_ms=int((time.perf_counter() - started_at) * 1000),
+            status="failure",
+            usage=None,
+            error_category=type(error).__name__,
+        )
 
         raise HTTPException(
             status_code=500,
@@ -606,13 +615,13 @@ def agent_chat(
     )
 
 
+    started_at = time.perf_counter()
     try:
 
         # ---------------------------------------------
         # Ask Agent
         # ---------------------------------------------
 
-        started_at = time.perf_counter()
         result = ask_agent(
             question=request.question,
             user_id=user_id,
@@ -647,7 +656,7 @@ def agent_chat(
             route="/agent/chat",
             provider=provider,
             model="configured",
-            latency_ms=None,
+            latency_ms=int((time.perf_counter() - started_at) * 1000),
             status="failure",
             usage=None,
             error_category=type(error).__name__,
