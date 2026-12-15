@@ -114,6 +114,42 @@ export async function updateChatMessage(
     return data;
 }
 
+
+export async function updateChatMessageFeedback(
+    sessionId: string,
+    messageId: string,
+    feedback: "helpful" | "not_helpful" | null
+) {
+    const supabase = createClient();
+
+    const {
+        data: { user }
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+        throw new Error("You are not logged in.");
+    }
+
+    const {
+        data,
+        error
+    } = await supabase
+        .from("chat_messages")
+        .update({ feedback })
+        .eq("id", messageId)
+        .eq("session_id", sessionId)
+        .eq("user_id", user.id)
+        .eq("role", "assistant")
+        .select("id, feedback")
+        .single();
+
+    if (error) {
+        throw new Error(error.message);
+    }
+
+    return data;
+}
+
 // =====================================================
 // GET CHAT SESSIONS
 // =====================================================
