@@ -908,6 +908,27 @@ export async function getAdminAIUsage(): Promise<AIUsageAnalytics> {
 }
 
 
+export interface AdminAuditLog {
+    id: number;
+    actor_id: string | null;
+    action: string;
+    target_type: string;
+    target_id: string;
+    details: Record<string, unknown>;
+    created_at: string;
+}
+
+export async function getAdminAuditLogs(): Promise<{ audit_logs: AdminAuditLog[] }> {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/admin/audit-logs`, { headers });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load audit logs");
+    }
+    return response.json();
+}
+
+
 export interface EmployeeProfile {
     id: string;
     email: string | null;
