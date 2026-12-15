@@ -7,6 +7,14 @@ import { createChatSession, saveChatMessage, getChatSessions, getChatMessages } 
 interface Message { role: "user" | "assistant"; content: string; sources?: Source[]; }
 interface ChatSession { id: string; title: string; created_at?: string; }
 
+const departments = ["All Departments", "Engineering", "HR", "Delivery", "Finance", "Sales", "Operations", "IT", "Legal", "General"];
+const suggestions = [
+  "What are the key company policies?",
+  "Summarize the latest operating procedures.",
+  "What is the process for reporting an incident?",
+  "Find the onboarding guidelines.",
+];
+
 export default function ChatPage() {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -15,164 +23,103 @@ export default function ChatPage() {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [provider, setProvider] = useState<LLMProvider>("gemini");
+  const [department, setDepartment] = useState("All Departments");
+  const [error, setError] = useState("");
 
   async function loadSessions() {
     try { setSessions((await getChatSessions()) ?? []); }
-    catch (error) { console.error("Failed to load chat sessions:", error); }
+    catch (err) { console.error("Failed to load chat sessions:", err); }
     finally { setHistoryLoading(false); }
   }
-
   useEffect(() => { loadSessions(); }, []);
 
-  async function openSession(selectedSessionId: string) {
+  async function openSession(id: string) {
     if (loading) return;
     try {
       setHistoryLoading(true);
-      const data = await getChatMessages(selectedSessionId);
-      const loadedMessages: Message[] = (data ?? []).map((message: { role: "user" | "assistant"; content: string }) => ({ role: message.role, content: message.content }));
-      setSessionId(selectedSessionId);
-      setMessages(loadedMessages);
-    } catch (error) { console.error("Failed to load messages:", error); }
+      const data = await getChatMessages(id);
+      setSessionId(id);
+      setMessages((data ?? []).map((m: { role: "user" | "assistant"; content: string }) => ({ role: m.role, content: m.content })));
+    } catch (err) { setError(err instanceof Error ? err.message : "Unable to load conversation"); }
     finally { setHistoryLoading(false); }
   }
 
   function startNewChat() {
     if (loading) return;
-    setSessionId(null); setMessages([]); setQuestion("");
+    setSessionId(null); setMessages([]); setQuestion(""); setError("");
   }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!question.trim() || loading) return;
     const currentQuestion = question.trim();
-    setMessages(previous => [...previous, { role: "user", content: currentQuestion }]);
+    if (!currentQuestion || loading) return;
+    setError("");
+    setMessages(previous => [...previous, { role: "user", content: currentQuestion }, { role: "assistant", content: "", sources: [] }]);
     setQuestion(""); setLoading(true);
     try {
       let currentSessionId = sessionId;
       if (!currentSessionId) {
-        const newSession = await createChatSession(currentQuestion.slice(0, 60));
-        currentSessionId = newSession.id;
+        const created = await createChatSession(currentQuestion.slice(0, 60));
+        currentSessionId = created.id;
         setSessionId(currentSessionId);
-        setSessions(previous => [newSession, ...previous]);
+        setSessions(previous => [created, ...previous]);
       }
       await saveChatMessage(currentSessionId!, "user", currentQuestion);
-      setMessages(previous => [...previous, { role: "assistant", content: "", sources: [] }]);
-
-    const fullAnswer = await streamAgentChat(
-  currentQuestion, provider,
-
-  // ==========================================
-  // STREAM ANSWER
-  // ==========================================
-
-  (chunk: string) => {
-
-    setMessages(previous => {
-
-      const updated = [
-        ...previous
-      ];
-
-      const i =
-        updated.length - 1;
-
-      const last =
-        updated[i];
-
-      if (
-        last?.role ===
-        "assistant"
-      ) {
-
-        updated[i] = {
-          ...last,
-
-          content:
-            last.content + chunk,
-        };
-      }
-
-      return updated;
-    });
-  },
-
-  // ==========================================
-  // RECEIVE SOURCES
-  // ==========================================
-
-  (sources: Source[]) => {
-
-    setMessages(previous => {
-
-      const updated = [
-        ...previous
-      ];
-
-      const i =
-        updated.length - 1;
-
-      const last =
-        updated[i];
-
-      if (
-        last?.role ===
-        "assistant"
-      ) {
-
-        updated[i] = {
-          ...last,
-
-          sources:
-            sources,
-        };
-      }
-
-      return updated;
-    });
-  }
-);
-    
-            
-await saveChatMessage(
-  currentSessionId!,
-  "assistant",
-  fullAnswer
-);
-
-
-
-
-
+      const fullAnswer = await streamAgentChat(
+        currentQuestion, provider,
+        chunk => setMessages(previous => previous.map((m, i) => i === previous.length - 1 && m.role === "assistant" ? { ...m, content: m.content + chunk } : m)),
+        sources => setMessages(previous => previous.map((m, i) => i === previous.length - 1 && m.role === "assistant" ? { ...m, sources } : m)),
+        department
+      );
       await saveChatMessage(currentSessionId!, "assistant", fullAnswer);
-    } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : "Something went wrong";
-      setMessages(previous => {
-        const updated = [...previous]; const i = updated.length - 1; const last = updated[i];
-        if (last?.role === "assistant") { updated[i] = { ...last, content: last.content ? `${last.content}\n\nError: ${errorMessage}` : `Error: ${errorMessage}` }; return updated; }
-        return [...updated, { role: "assistant", content: `Error: ${errorMessage}` }];
-      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Something went wrong";
+      setError(message);
+      setMessages(previous => previous.map((m, i) => i === previous.length - 1 && m.role === "assistant" ? { ...m, content: m.content || "I couldn't complete that request." } : m));
     } finally { setLoading(false); }
   }
 
   return (
-    <div className="h-screen flex bg-gray-50">
-      <aside className="w-72 border-r bg-white flex flex-col">
-        <div className="p-4 border-b"><button type="button" onClick={startNewChat} disabled={loading} className="w-full bg-black text-white rounded-xl px-4 py-3 font-medium disabled:opacity-50">+ New Chat</button></div>
-        <div className="px-4 pt-4 pb-2 text-sm font-semibold text-gray-500">Chat History</div>
-        <div className="flex-1 overflow-y-auto px-3 pb-4 space-y-1">
-          {historyLoading && sessions.length === 0 && <p className="px-3 py-2 text-sm text-gray-400">Loading...</p>}
-          {!historyLoading && sessions.length === 0 && <p className="px-3 py-2 text-sm text-gray-400">No previous chats</p>}
-          {sessions.map(session => <button key={session.id} type="button" onClick={() => openSession(session.id)} disabled={loading} className={`w-full text-left rounded-lg px-3 py-3 text-sm truncate ${sessionId === session.id ? "bg-gray-200 font-medium" : "hover:bg-gray-100"} disabled:opacity-50`} title={session.title}>{session.title || "Untitled chat"}</button>)}
+    <main className="flex min-h-[calc(100vh-0px)] bg-slate-50 text-slate-900">
+      <aside className="hidden w-72 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
+        <div className="border-b border-slate-100 p-5">
+          <button onClick={startNewChat} disabled={loading} className="w-full rounded-xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50">＋ New conversation</button>
         </div>
+        <div className="px-5 pb-2 pt-5 text-xs font-semibold uppercase tracking-wider text-slate-400">Recent conversations</div>
+        <div className="flex-1 space-y-1 overflow-y-auto px-3 pb-5">
+          {historyLoading && <p className="px-3 py-2 text-sm text-slate-400">Loading history…</p>}
+          {!historyLoading && sessions.length === 0 && <p className="px-3 py-2 text-sm text-slate-400">Your conversations will appear here.</p>}
+          {sessions.map(s => <button key={s.id} onClick={() => openSession(s.id)} disabled={loading} title={s.title} className={`w-full truncate rounded-lg px-3 py-2.5 text-left text-sm ${sessionId === s.id ? "bg-blue-50 font-medium text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}>{s.title || "Untitled conversation"}</button>)}
+        </div>
+        <div className="border-t border-slate-100 p-4 text-xs text-slate-400">Enterprise knowledge workspace</div>
       </aside>
-      <div className="flex-1 min-w-0 flex flex-col">
-        <div className="p-8 border-b bg-white flex items-center justify-between gap-4"><div><h1 className="text-3xl font-bold">AI Knowledge Assistant</h1><p className="text-gray-500 mt-1">Ask questions about your uploaded documents</p></div><div className="flex items-center gap-2"><label htmlFor="provider" className="text-sm font-medium text-gray-600">AI Model</label><select id="provider" value={provider} onChange={event => setProvider(event.target.value as LLMProvider)} disabled={loading} className="border rounded-xl px-3 py-2 bg-white outline-none disabled:bg-gray-100"><option value="gemini">Gemini</option><option value="openai">OpenAI</option></select></div></div>
-        <div className="flex-1 overflow-y-auto p-8 space-y-6">
-          {messages.length === 0 && <div className="max-w-2xl mx-auto text-center mt-20"><h2 className="text-2xl font-bold mb-3">How can I help?</h2><p className="text-gray-500">Upload your enterprise documents and ask questions about them.</p></div>}
-          {messages.map((message, index) => <div key={index} className={message.role === "user" ? "flex justify-end" : "flex justify-start"}><div className={message.role === "user" ? "max-w-2xl bg-black text-white rounded-2xl px-5 py-4" : "max-w-3xl bg-white border rounded-2xl px-5 py-4 shadow-sm"}>{message.role === "assistant" && message.content === "" && loading ? <p className="text-gray-500">Thinking...</p> : <p className="whitespace-pre-wrap">{message.content}</p>}{message.sources && message.sources.length > 0 && <div className="mt-4 pt-4 border-t"><p className="text-sm font-semibold mb-2">Sources</p><div className="space-y-1">{message.sources.map((source, sourceIndex) => <p key={sourceIndex} className="text-sm text-gray-500">{source.source}{" — "}Page {source.page}</p>)}</div></div>}</div></div>)}
+
+      <section className="flex min-w-0 flex-1 flex-col">
+        <header className="flex flex-col gap-4 border-b border-slate-200 bg-white px-5 py-5 md:flex-row md:items-center md:justify-between md:px-8">
+          <div><p className="text-xs font-semibold uppercase tracking-widest text-blue-600">Enterprise GPT / Assistant</p><h1 className="mt-1 text-2xl font-bold tracking-tight">AI Knowledge Assistant</h1><p className="mt-1 text-sm text-slate-500">Ask questions and get answers grounded in company documents.</p></div>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-xs font-medium text-slate-500">Search library<select value={department} onChange={e => setDepartment(e.target.value)} disabled={loading} className="ml-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"><option value="All Departments">All Departments</option>{departments.slice(1).map(d => <option key={d}>{d}</option>)}</select></label>
+            <label className="text-xs font-medium text-slate-500">AI model<select value={provider} onChange={e => setProvider(e.target.value as LLMProvider)} disabled={loading} className="ml-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"><option value="gemini">Gemini</option><option value="openai">OpenAI</option></select></label>
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-y-auto px-4 py-7 md:px-8">
+          <div className="mx-auto max-w-4xl space-y-6">
+            {messages.length === 0 ? <div className="pt-10 md:pt-20">
+              <div className="mx-auto max-w-2xl text-center"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-2xl text-white shadow-lg shadow-blue-200">✦</div><h2 className="mt-5 text-3xl font-bold tracking-tight">What would you like to know?</h2><p className="mt-2 text-slate-500">Search company knowledge across departments. Choose a department only when you want to narrow your search.</p></div>
+              <div className="mt-9 grid gap-3 sm:grid-cols-2">{suggestions.map(s => <button key={s} onClick={() => setQuestion(s)} className="rounded-xl border border-slate-200 bg-white p-4 text-left text-sm text-slate-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50/40">{s}<span className="mt-2 block text-xs text-slate-400">Suggested question ↗</span></button>)}</div>
+            </div> : messages.map((m, i) => <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}><article className={m.role === "user" ? "max-w-[85%] rounded-2xl rounded-br-md bg-slate-900 px-5 py-4 text-white shadow-sm" : "max-w-[90%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-5 py-4 shadow-sm"}><p className="whitespace-pre-wrap text-sm leading-7">{m.content || (loading && i === messages.length - 1 ? "Searching company knowledge…" : "")}</p>{!!m.sources?.length && <div className="mt-4 border-t border-slate-100 pt-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Sources</p><div className="flex flex-wrap gap-2">{m.sources.map((source, j) => <span key={j} className="rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600">{source.source} · Page {source.page}</span>)}</div></div>}</article></div>)}
+            {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+          </div>
         </div>
-        <div className="border-t bg-white p-6"><form onSubmit={handleSubmit} className="max-w-4xl mx-auto flex gap-3"><input value={question} onChange={event => setQuestion(event.target.value)} disabled={loading} placeholder={loading ? "Generating answer..." : "Ask something about your documents..."} className="flex-1 border rounded-xl px-5 py-4 outline-none disabled:bg-gray-100"/><button type="submit" disabled={loading} className="bg-black text-white px-6 rounded-xl disabled:opacity-50">{loading ? "Generating..." : "Send"}</button></form></div>
-      </div>
-    </div>
+        <footer className="border-t border-slate-200 bg-white px-4 py-5 md:px-8">
+          <form onSubmit={handleSubmit} className="mx-auto flex max-w-4xl items-end gap-3 rounded-2xl border border-slate-300 bg-white p-2 shadow-sm focus-within:border-blue-400 focus-within:ring-4 focus-within:ring-blue-50">
+            <textarea value={question} onChange={e => setQuestion(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (question.trim() && !loading) handleSubmit(e as unknown as React.FormEvent); } }} rows={2} disabled={loading} placeholder="Ask a question about company knowledge…" className="max-h-36 min-h-12 flex-1 resize-y bg-transparent px-3 py-2 text-sm outline-none disabled:opacity-60" />
+            <button type="submit" disabled={loading || !question.trim()} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40">{loading ? "Thinking…" : "Send ↑"}</button>
+          </form>
+          <p className="mx-auto mt-2 max-w-4xl text-center text-xs text-slate-400">AI responses are based on available indexed documents. Verify important information against the cited source.</p>
+        </footer>
+      </section>
+    </main>
   );
 }
