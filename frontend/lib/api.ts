@@ -881,6 +881,32 @@ export async function getAdminAnalytics(): Promise<DepartmentAnalytics> {
 }
 
 
+export interface AIUsageAnalytics {
+    totals: {
+        requests: number;
+        success: number;
+        failure: number;
+        average_latency_ms: number | null;
+        input_tokens: number | null;
+        output_tokens: number | null;
+        total_tokens: number | null;
+        requests_with_token_usage: number;
+    };
+    daily_usage: Array<{ date: string; requests: number }>;
+    providers: Array<{ provider: string; requests: number; success: number; failure: number }>;
+}
+
+export async function getAdminAIUsage(): Promise<AIUsageAnalytics> {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/admin/ai-usage`, { headers });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load AI usage analytics");
+    }
+    return response.json();
+}
+
+
 export interface EmployeeProfile {
     id: string;
     email: string | null;
