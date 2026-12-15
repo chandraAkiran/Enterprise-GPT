@@ -70,6 +70,7 @@ export default function ChatPage() {
   const [renamingSessionId, setRenamingSessionId] = useState<string | null>(null);
   const [renameTitle, setRenameTitle] = useState("");
   const [savingRename, setSavingRename] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   async function loadSessions() {
     try { setSessions((await getChatSessions()) ?? []); }
@@ -77,6 +78,15 @@ export default function ChatPage() {
     finally { setHistoryLoading(false); }
   }
   useEffect(() => { loadSessions(); }, []);
+
+  useEffect(() => {
+    if (!exportingPdf) return;
+    const handleAfterPrint = () => setExportingPdf(false);
+    window.addEventListener("afterprint", handleAfterPrint);
+    window.print();
+    return () => window.removeEventListener("afterprint", handleAfterPrint);
+  }, [exportingPdf]);
+
 
   async function saveSessionRename(id: string) {
     const title = renameTitle.trim();
@@ -238,6 +248,49 @@ export default function ChatPage() {
   }
 
   return (
+    <div id="chat-export-print" aria-hidden="true">
+      <h1>{sessions.find(session => session.id === sessionId)?.title || "Enterprise GPT Conversation"}</h1>
+      <p className="print-meta">Exported from Enterprise GPT · {new Date().toLocaleString()}</p>
+      {messages.map((message, index) => (
+        <section className="print-message" key={message.id || index}>
+          <h2>{message.role === "user" ? "You" : "AI Assistant"}</h2>
+          <div className="print-content">{message.content}</div>
+          {!!message.sources?.length && (
+            <div className="print-sources">
+              <strong>Sources</strong>
+              {message.sources.map((source, sourceIndex) => (
+                <p key={sourceIndex}>{source.source} · Page {source.page}</p>
+              ))}
+            </div>
+          )}
+        </section>
+      ))}
+    </div>
+    <style jsx global>{`
+      #chat-export-print { display: none; }
+      @media print {
+        body * { visibility: hidden !important; }
+        #chat-export-print, #chat-export-print * { visibility: visible !important; }
+        #chat-export-print {
+          display: block !important;
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          padding: 32px;
+          color: #111827;
+          background: #fff;
+          font-family: Arial, sans-serif;
+        }
+        #chat-export-print h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+        #chat-export-print .print-meta { color: #6b7280; font-size: 11px; margin-bottom: 24px; }
+        #chat-export-print .print-message { margin: 0 0 22px; page-break-inside: avoid; }
+        #chat-export-print .print-message h2 { font-size: 13px; font-weight: 700; margin-bottom: 7px; }
+        #chat-export-print .print-content { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.6; }
+        #chat-export-print .print-sources { margin-top: 10px; font-size: 10px; color: #4b5563; }
+        #chat-export-print .print-sources p { margin: 3px 0; }
+        @page { margin: 14mm; }
+      }
+    `}</style>
     <main className="flex min-h-[calc(100vh-0px)] bg-slate-50 text-slate-900">
       <aside className="hidden w-72 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
         <div className="border-b border-slate-100 p-5">
@@ -299,7 +352,7 @@ export default function ChatPage() {
       <section className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-col gap-4 border-b border-slate-200 bg-white px-5 py-5 md:flex-row md:items-center md:justify-between md:px-8">
           <div><p className="text-xs font-semibold uppercase tracking-widest text-blue-600">Enterprise GPT / Assistant</p><h1 className="mt-1 text-2xl font-bold tracking-tight">AI Knowledge Assistant</h1><p className="mt-1 text-sm text-slate-500">Ask questions and get answers grounded in company documents.</p></div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3"><button type="button" onClick={() => setExportingPdf(true)} disabled={!messages.length || loading || exportingPdf} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">↓ Export PDF</button>
             <label className="text-xs font-medium text-slate-500">Search library<select value={department} onChange={e => setDepartment(e.target.value)} disabled={loading} className="ml-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"><option value="All Departments">All Departments</option>{departments.slice(1).map(d => <option key={d}>{d}</option>)}</select></label>
             <label className="text-xs font-medium text-slate-500">AI model<select value={provider} onChange={e => setProvider(e.target.value as LLMProvider)} disabled={loading} className="ml-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"><option value="gemini">Gemini</option><option value="openai">OpenAI</option></select></label>
           </div>
