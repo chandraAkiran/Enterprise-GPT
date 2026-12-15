@@ -5,6 +5,27 @@ import { createClient } from "./supabase/client";
 // CREATE CHAT SESSION
 // =====================================================
 
+
+export function generateConversationTitle(question: string): string {
+    const cleaned = question
+        .replace(/\\s+/g, " ")
+        .replace(/^[\\s"'“”‘’]+|[\\s"'“”‘’]+$/g, "")
+        .replace(/[?!.]+$/g, "")
+        .trim();
+
+    const concise = cleaned
+        .replace(/^(please\\s+)?(can you|could you|would you|please)\\s+/i, "")
+        .replace(/^(tell me|explain to me)\\s+/i, "")
+        .trim();
+
+    const title = (concise || cleaned || "New conversation")
+        .slice(0, 60)
+        .replace(/[\\s,;:–—-]+$/g, "")
+        .trim();
+
+    return title ? title.charAt(0).toUpperCase() + title.slice(1) : "New conversation";
+}
+
 export async function createChatSession(
     title: string
 ) {
