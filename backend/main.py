@@ -638,6 +638,7 @@ def agent_chat_stream(
                 question=request.question,
                 user_id=user_id,
                 provider=provider,
+                department=request.department,
             )
 
 
