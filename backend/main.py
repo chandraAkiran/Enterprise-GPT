@@ -4,6 +4,7 @@ import json
 import time
 
 from telemetry import record_ai_usage
+from config import GEMINI_MODEL
 
 from fastapi import (
     FastAPI,
@@ -122,6 +123,11 @@ SUPPORTED_PROVIDERS = {
     "gemini",
     "openai",
 }
+
+
+def telemetry_model(provider: str) -> str:
+    """Return the configured model identifier for usage analytics."""
+    return "gpt-5.4-mini" if provider == "openai" else GEMINI_MODEL
 
 
 def validate_provider(
@@ -458,7 +464,7 @@ def chat(
             user_id=user_id,
             route="/chat",
             provider="gemini",
-            model="configured",
+            model=telemetry_model("gemini"),
             latency_ms=int((time.perf_counter() - started_at) * 1000),
             status="success",
             usage=usage,
@@ -481,7 +487,7 @@ def chat(
             user_id=user_id,
             route="/chat",
             provider="gemini",
-            model="configured",
+            model=telemetry_model(provider),
             latency_ms=int((time.perf_counter() - started_at) * 1000),
             status="failure",
             usage=None,
