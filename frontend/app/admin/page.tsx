@@ -35,6 +35,8 @@ export default function AdminPage() {
     const [aiUsage, setAiUsage] = useState<AIUsageAnalytics | null>(null);
     const [employeeActivity, setEmployeeActivity] = useState<EmployeeActivityAnalytics | null>(null);
     const [employeeActivityError, setEmployeeActivityError] = useState("");
+    const [activitySearch, setActivitySearch] = useState("");
+    const [activityDepartment, setActivityDepartment] = useState("");
     const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>([]);
     const [auditError, setAuditError] = useState("");
     const [auditPage, setAuditPage] = useState(0);
@@ -113,6 +115,15 @@ export default function AdminPage() {
             setAuditLoading(false);
         }
     }
+
+    const activityDepartments = useMemo(() => Array.from(new Set((employeeActivity?.employees ?? []).map((employee) => employee.department).filter(Boolean))).sort(), [employeeActivity]);
+    const filteredEmployeeActivity = useMemo(() => {
+        const query = activitySearch.trim().toLowerCase();
+        return (employeeActivity?.employees ?? []).filter((employee) => {
+            const matchesSearch = !query || [employee.name, employee.email, employee.job_title, employee.department].some((value) => (value ?? "").toLowerCase().includes(query));
+            return matchesSearch && (!activityDepartment || employee.department === activityDepartment);
+        });
+    }, [employeeActivity, activitySearch, activityDepartment]);
 
     const filteredDocuments = useMemo(() => {
         const query = search.trim().toLowerCase();
@@ -423,8 +434,13 @@ export default function AdminPage() {
                             <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Chat sessions</p><p className="mt-1 text-xl font-bold">{number(employeeActivity.totals.chat_sessions)}</p></div>
                             <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Document uploads</p><p className="mt-1 text-xl font-bold">{number(employeeActivity.totals.document_uploads)}</p></div>
                         </div>
+                        <div className="grid gap-3 border-b border-slate-100 p-6 sm:grid-cols-[1fr_240px]">
+                            <input aria-label="Search employee activity" type="search" value={activitySearch} onChange={(event) => setActivitySearch(event.target.value)} placeholder="Search name, email, title…" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                            <select aria-label="Filter employee activity by department" value={activityDepartment} onChange={(event) => setActivityDepartment(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="">All departments</option>{activityDepartments.map((department) => <option key={department} value={department}>{department}</option>)}</select>
+                        </div>
+                        <p className="px-6 pt-3 text-xs text-slate-500">Showing {number(filteredEmployeeActivity.length)} of {number(employeeActivity.employees.length)} employees</p>
                         <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-6 py-3">Employee</th><th className="px-6 py-3">Department</th><th className="px-6 py-3">AI requests</th><th className="px-6 py-3">Success / failed</th><th className="px-6 py-3">Sessions</th><th className="px-6 py-3">Uploads</th><th className="px-6 py-3">Tokens recorded</th><th className="px-6 py-3">Last activity</th></tr></thead>
-                            <tbody className="divide-y divide-slate-100">{employeeActivity.employees.map((employee) => <tr key={employee.user_id}><td className="px-6 py-4"><p className="font-medium">{employee.name}</p><p className="text-xs text-slate-500">{employee.email || employee.role}</p></td><td className="px-6 py-4">{employee.department}</td><td className="px-6 py-4">{number(employee.ai_requests)}</td><td className="px-6 py-4">{number(employee.successful_requests)} / {number(employee.failed_requests)}</td><td className="px-6 py-4">{number(employee.chat_sessions)}</td><td className="px-6 py-4">{number(employee.document_uploads)}</td><td className="px-6 py-4">{employee.tokens_recorded ? number(employee.tokens_recorded) : "—"}</td><td className="px-6 py-4">{employee.last_activity_at ? date(employee.last_activity_at) : "No activity"}</td></tr>)}</tbody></table></div>
+                            <tbody className="divide-y divide-slate-100">{filteredEmployeeActivity.map((employee) => <tr key={employee.user_id}><td className="px-6 py-4"><p className="font-medium">{employee.name}</p><p className="text-xs text-slate-500">{employee.email || employee.role}</p></td><td className="px-6 py-4">{employee.department}</td><td className="px-6 py-4">{number(employee.ai_requests)}</td><td className="px-6 py-4">{number(employee.successful_requests)} / {number(employee.failed_requests)}</td><td className="px-6 py-4">{number(employee.chat_sessions)}</td><td className="px-6 py-4">{number(employee.document_uploads)}</td><td className="px-6 py-4">{employee.tokens_recorded ? number(employee.tokens_recorded) : "—"}</td><td className="px-6 py-4">{employee.last_activity_at ? date(employee.last_activity_at) : "No activity"}</td></tr>)}{filteredEmployeeActivity.length === 0 && <tr><td colSpan={8} className="px-6 py-8 text-center text-slate-500">No employees match these filters.</td></tr>}</tbody></table></div>
                         <p className="border-t border-slate-100 px-6 py-3 text-xs text-slate-400">Token totals include only provider-reported usage. Activity counts are not a measure of productivity.</p>
                     </> : <p className="p-6 text-sm text-slate-500">Loading employee activity…</p>}
                 </section>
