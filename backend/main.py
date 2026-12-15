@@ -174,6 +174,7 @@ def health_check():
 @app.post("/upload")
 async def upload_document(
     file: UploadFile = File(...),
+    department: str = "General",
     user=Depends(get_current_user),
 ):
     if not file.filename:
@@ -207,11 +208,21 @@ async def upload_document(
         )
         storage_uploaded = True
 
+        normalized_department = (department or "General").strip()
+        if not normalized_department:
+            normalized_department = "General"
+        if len(normalized_department) > 80:
+            raise HTTPException(
+                status_code=400,
+                detail="Department must be 80 characters or fewer",
+            )
+
         supabase.table("documents").insert({
             "id": document_id,
             "user_id": user_id,
             "file_name": file.filename,
             "file_path": storage_path,
+            "department": normalized_department,
             "status": "processing",
         }).execute()
         db_created = True
@@ -990,6 +1001,89 @@ def admin_get_documents(
                 "Failed to load "
                 "admin documents"
             ),
+        )
+
+
+# =====================================================
+# ADMIN - DEPARTMENT ANALYTICS
+# =====================================================
+
+@app.get("/admin/analytics")
+def admin_department_analytics(
+    admin=Depends(get_current_admin),
+):
+    """Aggregate enterprise-wide document and chat usage metrics."""
+    try:
+        documents_result = (
+            supabase.table("documents")
+            .select("id, department, status, page_count, chunk_count, created_at")
+            .execute()
+        )
+        documents = documents_result.data or []
+
+        sessions_result = (
+            supabase.table("chat_sessions")
+            .select("id", count="exact")
+            .execute()
+        )
+        messages_result = (
+            supabase.table("chat_messages")
+            .select("id", count="exact")
+            .execute()
+        )
+
+        departments = {}
+        total_pages = 0
+        total_chunks = 0
+        status_counts = {"ready": 0, "processing": 0, "failed": 0, "other": 0}
+
+        for document in documents:
+            department = (document.get("department") or "General").strip() or "General"
+            bucket = departments.setdefault(department, {
+                "department": department,
+                "documents": 0,
+                "pages": 0,
+                "chunks": 0,
+            })
+            pages = int(document.get("page_count") or 0)
+            chunks = int(document.get("chunk_count") or 0)
+            bucket["documents"] += 1
+            bucket["pages"] += pages
+            bucket["chunks"] += chunks
+            total_pages += pages
+            total_chunks += chunks
+
+            status = (document.get("status") or "other").lower()
+            status_counts[status if status in status_counts else "other"] += 1
+
+        department_rows = sorted(
+            departments.values(),
+            key=lambda item: (-item["documents"], item["department"].lower()),
+        )
+        recent_documents = sorted(
+            documents,
+            key=lambda item: item.get("created_at") or "",
+            reverse=True,
+        )[:8]
+
+        return {
+            "totals": {
+                "documents": len(documents),
+                "departments": len(department_rows),
+                "pages": total_pages,
+                "chunks": total_chunks,
+                "chat_sessions": sessions_result.count or 0,
+                "chat_messages": messages_result.count or 0,
+            },
+            "status_counts": status_counts,
+            "departments": department_rows,
+            "recent_documents": recent_documents,
+        }
+    except Exception as error:
+        print("Admin analytics error:", str(error))
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to load department analytics",
         )
 
 
