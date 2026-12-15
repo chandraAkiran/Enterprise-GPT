@@ -1272,6 +1272,91 @@ def admin_department_analytics(
 
 
 # =====================================================
+# ADMIN - AI REQUEST TELEMETRY
+# =====================================================
+
+@app.get("/admin/ai-usage")
+def admin_ai_usage(user=Depends(get_current_admin)):
+    """Return persisted AI request, latency, and provider token metrics."""
+    try:
+        from datetime import datetime, timedelta, timezone
+
+        result = (
+            supabase.table("ai_usage_events")
+            .select("created_at, provider, status, latency_ms, input_tokens, output_tokens, total_tokens")
+            .order("created_at", desc=True)
+            .limit(10000)
+            .execute()
+        )
+        events = result.data or []
+        since = datetime.now(timezone.utc) - timedelta(days=29)
+        daily = {}
+        provider_counts = {}
+        successful = 0
+        failed = 0
+        latency_values = []
+        input_values = []
+        output_values = []
+        total_values = []
+
+        for event in events:
+            provider = event.get("provider") or "unknown"
+            bucket = provider_counts.setdefault(provider, {
+                "provider": provider, "requests": 0, "success": 0, "failure": 0
+            })
+            bucket["requests"] += 1
+            if event.get("status") == "success":
+                successful += 1
+                bucket["success"] += 1
+            else:
+                failed += 1
+                bucket["failure"] += 1
+
+            if event.get("latency_ms") is not None:
+                latency_values.append(int(event["latency_ms"]))
+            for field, target in (
+                ("input_tokens", input_values),
+                ("output_tokens", output_values),
+                ("total_tokens", total_values),
+            ):
+                if event.get(field) is not None:
+                    target.append(int(event[field]))
+
+            created_at = event.get("created_at")
+            if created_at:
+                try:
+                    day = datetime.fromisoformat(created_at.replace("Z", "+00:00")).date()
+                    if day >= since.date():
+                        key = day.isoformat()
+                        daily[key] = daily.get(key, 0) + 1
+                except (TypeError, ValueError):
+                    pass
+
+        daily_usage = []
+        for offset in range(29, -1, -1):
+            day = (datetime.now(timezone.utc).date() - timedelta(days=offset)).isoformat()
+            daily_usage.append({"date": day, "requests": daily.get(day, 0)})
+
+        return {
+            "totals": {
+                "requests": len(events),
+                "success": successful,
+                "failure": failed,
+                "average_latency_ms": round(sum(latency_values) / len(latency_values), 1) if latency_values else None,
+                "input_tokens": sum(input_values) if input_values else None,
+                "output_tokens": sum(output_values) if output_values else None,
+                "total_tokens": sum(total_values) if total_values else None,
+                "requests_with_token_usage": len(total_values),
+            },
+            "daily_usage": daily_usage,
+            "providers": sorted(provider_counts.values(), key=lambda item: item["requests"], reverse=True),
+        }
+    except Exception as error:
+        print("Admin AI usage analytics error:", str(error))
+        raise HTTPException(status_code=500, detail="Failed to load AI usage analytics")
+
+
+# =====================================================
 # ADMIN - DELETE ANY USER DOCUMENT
 # =====================================================
 
