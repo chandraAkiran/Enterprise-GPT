@@ -711,10 +711,6 @@ def get_documents(
             supabase
             .table("documents")
             .select("*")
-            .eq(
-                "user_id",
-                user_id
-            )
             .order(
                 "created_at",
                 desc=True
