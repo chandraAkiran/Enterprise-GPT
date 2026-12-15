@@ -517,50 +517,46 @@ def chat_stream(
     # -------------------------------------------------
 
     def generate():
+        started_at = time.perf_counter()
+        status = "failure"
 
         try:
-
             response_stream = stream_question(
                 question=request.question,
                 user_id=user_id,
             )
 
-
             for event in response_stream:
+                if isinstance(event, dict) and event.get("type") == "error":
+                    status = "failure"
 
-                json_event = json.dumps(
-                    event,
-                    ensure_ascii=False,
-                )
+                json_event = json.dumps(event, ensure_ascii=False)
+                yield json_event + "\n"
 
-                yield (
-                    json_event +
-                    "\n"
-                )
-
+            else:
+                # The RAG generator can emit an error event and return normally.
+                # Only mark success when no such event was observed.
+                if status != "failure":
+                    status = "success"
 
         except Exception as error:
-
-            print(
-                "Streaming error:",
-                str(error),
-            )
-
-
+            print("Streaming error:", str(error))
             error_event = {
                 "type": "error",
-                "message":
-                    "Failed to generate answer",
+                "message": "Failed to generate answer",
             }
+            yield json.dumps(error_event, ensure_ascii=False) + "\n"
 
-
-            yield (
-                json.dumps(
-                    error_event,
-                    ensure_ascii=False,
-                )
-                +
-                "\n"
+        finally:
+            record_ai_usage(
+                user_id=user_id,
+                route="/chat/stream",
+                provider="gemini",
+                model="configured",
+                latency_ms=int((time.perf_counter() - started_at) * 1000),
+                status=status,
+                usage=None,
+                error_category="StreamingError" if status == "failure" else None,
             )
 
 
@@ -768,9 +764,10 @@ def agent_chat_stream(
     # -------------------------------------------------
 
     def generate():
+        started_at = time.perf_counter()
+        status = "failure"
 
         try:
-
             response_stream = stream_agent(
                 question=request.question,
                 user_id=user_id,
@@ -778,43 +775,35 @@ def agent_chat_stream(
                 department=request.department,
             )
 
-
             for event in response_stream:
+                if isinstance(event, dict) and event.get("type") == "error":
+                    status = "failure"
 
-                json_event = json.dumps(
-                    event,
-                    ensure_ascii=False,
-                )
+                json_event = json.dumps(event, ensure_ascii=False)
+                yield json_event + "\n"
 
-                yield (
-                    json_event +
-                    "\n"
-                )
-
+            else:
+                if status != "failure":
+                    status = "success"
 
         except Exception as error:
-
-            print(
-                "Agent streaming endpoint error:",
-                str(error),
-            )
-
-
+            print("Agent streaming endpoint error:", str(error))
             error_event = {
                 "type": "error",
-                "message":
-                    "Failed to generate "
-                    "Agent response",
+                "message": "Failed to generate Agent response",
             }
+            yield json.dumps(error_event, ensure_ascii=False) + "\n"
 
-
-            yield (
-                json.dumps(
-                    error_event,
-                    ensure_ascii=False,
-                )
-                +
-                "\n"
+        finally:
+            record_ai_usage(
+                user_id=user_id,
+                route="/agent/chat/stream",
+                provider=provider,
+                model="configured",
+                latency_ms=int((time.perf_counter() - started_at) * 1000),
+                status=status,
+                usage=None,
+                error_category="StreamingError" if status == "failure" else None,
             )
 
 
