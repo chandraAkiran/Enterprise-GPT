@@ -39,7 +39,7 @@ export default function DashboardPage() {
 
     if (error) return (
         <main className="max-w-7xl p-8">
-            <h1 className="text-3xl font-bold">Enterprise Analytics</h1>
+            <h1 className="text-3xl font-bold">Usage & Knowledge Dashboard</h1>
             <p className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">{error}</p>
             <p className="mt-3 text-sm text-gray-500">Organization-wide department analytics are available to administrators. Sign in with an admin account to view these metrics.</p>
         </main>
@@ -59,9 +59,9 @@ export default function DashboardPage() {
                 <div>
                     <p className="text-sm font-semibold uppercase tracking-wider text-indigo-600">Enterprise GPT / Insights</p>
                     <h1 className="mt-2 text-3xl font-bold tracking-tight text-gray-950">Enterprise Analytics</h1>
-                    <p className="mt-2 text-gray-500">Department-level knowledge coverage and platform usage.</p>
+                    <p className="mt-2 text-gray-500">Monitor document coverage, indexing health, and employee knowledge activity.</p>
                 </div>
-                <span className="w-fit rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-600">Live database aggregates</span>
+                <span className="w-fit rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-600">Live database metrics</span>
             </div>
 
             <section className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -134,7 +134,7 @@ export default function DashboardPage() {
 
             <section className="mt-8 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
                 <div className="border-b border-gray-100 p-6">
-                    <h2 className="text-lg font-semibold text-gray-950">Latest documents</h2>
+                    <h2 className="text-lg font-semibold text-gray-950">Recently uploaded documents</h2>
                     <p className="mt-1 text-sm text-gray-500">Recently added knowledge across departments.</p>
                 </div>
                 <div className="overflow-x-auto">
