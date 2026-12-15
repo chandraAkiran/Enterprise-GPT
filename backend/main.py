@@ -265,13 +265,12 @@ def update_profile(
 @app.get("/admin/employees")
 def admin_get_employees(admin=Depends(get_current_admin)):
     try:
-        result = (
+        employees = fetch_all_rows(
             supabase.table("profiles")
             .select("id, email, role, name, department, job_title, created_at")
             .order("created_at", desc=True)
-            .execute()
         )
-        return {"employees": result.data or []}
+        return {"employees": employees}
     except Exception as error:
         print("Admin employee list error:", str(error))
         raise HTTPException(status_code=500, detail="Failed to load employees")
@@ -866,22 +865,13 @@ def get_documents(
 
     try:
 
-        result = (
-            supabase
-            .table("documents")
+        documents = fetch_all_rows(
+            supabase.table("documents")
             .select("*")
-            .order(
-                "created_at",
-                desc=True
-            )
-            .execute()
+            .order("created_at", desc=True)
         )
 
-
-        return {
-            "documents":
-                result.data or []
-        }
+        return {"documents": documents}
 
 
     except Exception as error:
@@ -1136,22 +1126,13 @@ def admin_get_documents(
 
     try:
 
-        result = (
-            supabase
-            .table("documents")
+        documents = fetch_all_rows(
+            supabase.table("documents")
             .select("*")
-            .order(
-                "created_at",
-                desc=True
-            )
-            .execute()
+            .order("created_at", desc=True)
         )
 
-
-        return {
-            "documents":
-                result.data or []
-        }
+        return {"documents": documents}
 
 
     except Exception as error:
