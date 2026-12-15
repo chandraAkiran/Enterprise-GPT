@@ -159,12 +159,13 @@ export default function AdminPage() {
 
                 {error && <div role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
 
-                <section className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <section className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
                     {[
                         { label: "Employees", value: employees.length, hint: "Registered employee profiles" },
                         { label: "Company documents", value: totals?.documents ?? documents.length, hint: "Shared knowledge library" },
                         { label: "Chat sessions", value: totals?.chat_sessions ?? 0, hint: "Persisted conversations" },
                         { label: "Chat messages", value: totals?.chat_messages ?? 0, hint: "Recorded user and assistant messages" },
+                        { label: "Active chat users", value: totals?.active_chat_users ?? 0, hint: "Distinct users with saved chat sessions" },
                     ].map((item) => (
                         <div key={item.label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                             <p className="text-sm text-slate-500">{item.label}</p>
