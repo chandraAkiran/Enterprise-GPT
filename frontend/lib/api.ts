@@ -874,3 +874,66 @@ export async function getAdminAnalytics(): Promise<DepartmentAnalytics> {
 
     return response.json();
 }
+
+
+export interface EmployeeProfile {
+    id: string;
+    email: string | null;
+    role: "user" | "admin";
+    name: string | null;
+    department: string | null;
+    job_title: string | null;
+    created_at: string;
+}
+
+export async function getProfile() {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/profile`, { headers });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load profile");
+    }
+    return response.json();
+}
+
+export async function updateProfile(fields: {
+    name?: string;
+    department?: string;
+    job_title?: string;
+}) {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/profile`, {
+        method: "PATCH",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify(fields),
+    });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to update profile");
+    }
+    return response.json();
+}
+
+export async function getAdminEmployees(): Promise<{ employees: EmployeeProfile[] }> {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/admin/employees`, { headers });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load employees");
+    }
+    return response.json();
+}
+
+export async function updateEmployeeRole(employeeId: string, role: "user" | "admin") {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/admin/employees/${employeeId}/role`, {
+        method: "PATCH",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ role }),
+    });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to update employee role");
+    }
+    return response.json();
+}
