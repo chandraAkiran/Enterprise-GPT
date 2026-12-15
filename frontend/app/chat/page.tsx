@@ -15,6 +15,46 @@ const suggestions = [
   "Find the onboarding guidelines.",
 ];
 
+function renderInlineMarkdown(text: string) {
+  const parts = text.split(/(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*)/g);
+  return parts.map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return <strong key={index} className="font-semibold text-slate-900">{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("*") && part.endsWith("*")) {
+      return <em key={index}>{part.slice(1, -1)}</em>;
+    }
+    return part;
+  });
+}
+
+function MarkdownMessage({ content }: { content: string }) {
+  const lines = content.replace(/\\r/g, "").split("\\n");
+  return (
+    <div className="space-y-2 text-sm leading-7 text-slate-700">
+      {lines.map((rawLine, index) => {
+        const line = rawLine.trim();
+        if (!line) return <div key={index} className="h-1" />;
+        if (/^#{1,6}\\s+/.test(line)) {
+          const heading = line.replace(/^#{1,6}\\s+/, "").replace(/\\s+#+$/, "");
+          return <h3 key={index} className="pt-2 text-base font-semibold text-slate-900">{renderInlineMarkdown(heading)}</h3>;
+        }
+        if (/^[-*+]\\s+/.test(line)) {
+          return <div key={index} className="flex gap-2 pl-1"><span className="text-slate-400">•</span><span>{renderInlineMarkdown(line.replace(/^[-*+]\\s+/, ""))}</span></div>;
+        }
+        if (/^\\d+[.)]\\s+/.test(line)) {
+          const match = line.match(/^(\\d+[.)])\\s+(.*)$/);
+          return <div key={index} className="flex gap-2 pl-1"><span className="font-medium text-slate-500">{match?.[1]}</span><span>{renderInlineMarkdown(match?.[2] ?? line)}</span></div>;
+        }
+        if (/^---+$/.test(line) || /^\\*\\*\\*+$/.test(line)) {
+          return <hr key={index} className="my-3 border-slate-200" />;
+        }
+        return <p key={index}>{renderInlineMarkdown(line)}</p>;
+      })}
+    </div>
+  );
+}
+
 export default function ChatPage() {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -108,7 +148,7 @@ export default function ChatPage() {
             {messages.length === 0 ? <div className="pt-10 md:pt-20">
               <div className="mx-auto max-w-2xl text-center"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-2xl text-white shadow-lg shadow-blue-200">✦</div><h2 className="mt-5 text-3xl font-bold tracking-tight">What would you like to know?</h2><p className="mt-2 text-slate-500">Search company knowledge across departments. Choose a department only when you want to narrow your search.</p></div>
               <div className="mt-9 grid gap-3 sm:grid-cols-2">{suggestions.map(s => <button key={s} onClick={() => setQuestion(s)} className="rounded-xl border border-slate-200 bg-white p-4 text-left text-sm text-slate-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50/40">{s}<span className="mt-2 block text-xs text-slate-400">Suggested question ↗</span></button>)}</div>
-            </div> : messages.map((m, i) => <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}><article className={m.role === "user" ? "max-w-[85%] rounded-2xl rounded-br-md bg-slate-900 px-5 py-4 text-white shadow-sm" : "max-w-[90%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-5 py-4 shadow-sm"}><p className="whitespace-pre-wrap text-sm leading-7">{m.content || (loading && i === messages.length - 1 ? "Searching company knowledge…" : "")}</p>{!!m.sources?.length && <div className="mt-4 border-t border-slate-100 pt-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Sources</p><div className="flex flex-wrap gap-2">{m.sources.map((source, j) => <span key={j} className="rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600">{source.source} · Page {source.page}</span>)}</div></div>}</article></div>)}
+            </div> : messages.map((m, i) => <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}><article className={m.role === "user" ? "max-w-[85%] rounded-2xl rounded-br-md bg-slate-900 px-5 py-4 text-white shadow-sm" : "max-w-[90%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-5 py-4 shadow-sm"}><div>{m.content ? <MarkdownMessage content={m.content} /> : (loading && i === messages.length - 1 ? <p className="text-sm text-slate-500">Searching company knowledge…</p> : null)}</div>{!!m.sources?.length && <div className="mt-4 border-t border-slate-100 pt-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Sources</p><div className="flex flex-wrap gap-2">{m.sources.map((source, j) => <span key={j} className="rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600">{source.source} · Page {source.page}</span>)}</div></div>}</article></div>)}
             {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           </div>
         </div>
