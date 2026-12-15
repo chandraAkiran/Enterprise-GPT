@@ -31,7 +31,7 @@ def add_documents(chunks, embeddings, user_id, document_id, department="General"
 def search_documents(query_embedding, user_id=None, top_k=5, department=None):
     # Enterprise knowledge is shared across employees. user_id is retained
     # for backwards compatibility but is deliberately not an access filter.
-    where = {"department": department} if department and department != "All Departments" else None
+    where = {"department": department} if department and department.strip().lower() not in {"all departments", "all"} else None
     results = collection.query(
         query_embeddings=[query_embedding],
         n_results=top_k,
