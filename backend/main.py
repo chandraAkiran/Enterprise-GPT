@@ -1281,15 +1281,16 @@ def admin_ai_usage(user=Depends(get_current_admin)):
     try:
         from datetime import datetime, timedelta, timezone
 
+        since = datetime.now(timezone.utc) - timedelta(days=29)
         result = (
             supabase.table("ai_usage_events")
             .select("created_at, provider, status, latency_ms, input_tokens, output_tokens, total_tokens")
+            .gte("created_at", since.isoformat())
             .order("created_at", desc=True)
             .limit(10000)
             .execute()
         )
         events = result.data or []
-        since = datetime.now(timezone.utc) - timedelta(days=29)
         daily = {}
         provider_counts = {}
         successful = 0
