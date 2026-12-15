@@ -1405,16 +1405,30 @@ def admin_ai_usage(user=Depends(get_current_admin)):
 # =====================================================
 
 @app.get("/admin/audit-logs")
-def admin_get_audit_logs(admin=Depends(get_current_admin)):
-    """Return recent role and document governance actions."""
+def admin_get_audit_logs(
+    offset: int = 0,
+    limit: int = 25,
+    admin=Depends(get_current_admin),
+):
+    """Return a bounded page of recent role and document governance actions."""
+    if offset < 0:
+        raise HTTPException(status_code=400, detail="Offset cannot be negative")
+    limit = max(1, min(limit, 100))
     try:
-        logs = fetch_all_rows(
+        result = (
             supabase.table("admin_audit_logs")
             .select("id, actor_id, action, target_type, target_id, details, created_at")
             .order("created_at", desc=True)
-            .limit(200)
+            .range(offset, offset + limit)
+            .execute()
         )
-        return {"audit_logs": logs}
+        rows = result.data or []
+        return {
+            "audit_logs": rows[:limit],
+            "offset": offset,
+            "limit": limit,
+            "has_more": len(rows) > limit,
+        }
     except Exception as error:
         print("Admin audit log retrieval error:", str(error))
         raise HTTPException(status_code=500, detail="Failed to load audit logs")
