@@ -33,6 +33,7 @@ export default function AdminPage() {
     const [analytics, setAnalytics] = useState<DepartmentAnalytics | null>(null);
     const [aiUsage, setAiUsage] = useState<AIUsageAnalytics | null>(null);
     const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>([]);
+    const [auditError, setAuditError] = useState("");
     const [employees, setEmployees] = useState<EmployeeProfile[]>([]);
     const [documents, setDocuments] = useState<AdminDocument[]>([]);
     const [email, setEmail] = useState("");
@@ -54,18 +55,27 @@ export default function AdminPage() {
             setEmail(user.email ?? "");
 
             // All organization-wide data is fetched through admin-protected backend APIs.
-            const [metrics, usageMetrics, employeeData, documentData, auditData] = await Promise.all([
+            const [metrics, usageMetrics, employeeData, documentData] = await Promise.all([
                 getAdminAnalytics(),
                 getAdminAIUsage(),
                 getAdminEmployees(),
                 getAdminDocuments(),
-                getAdminAuditLogs(),
             ]);
             setAnalytics(metrics);
             setAiUsage(usageMetrics);
             setEmployees(employeeData.employees ?? []);
             setDocuments(documentData.documents ?? []);
-            setAuditLogs(auditData.audit_logs ?? []);
+
+            // Audit logging is an optional capability until its database migration is applied.
+            // Its failure must not prevent the core administration dashboard from loading.
+            setAuditError("");
+            try {
+                const auditData = await getAdminAuditLogs();
+                setAuditLogs(auditData.audit_logs ?? []);
+            } catch (auditErr) {
+                setAuditLogs([]);
+                setAuditError(auditErr instanceof Error ? auditErr.message : "Audit history is temporarily unavailable.");
+            }
         } catch (err) {
             setError(err instanceof Error ? err.message : "Unable to load administration data.");
         } finally {
@@ -380,6 +390,7 @@ export default function AdminPage() {
                         <h2 className="text-lg font-semibold text-slate-950">Admin audit trail</h2>
                         <p className="mt-1 text-sm text-slate-500">Recent administrator role changes and document deletions.</p>
                     </div>
+                    {auditError && <div role="status" className="border-b border-amber-200 bg-amber-50 px-6 py-3 text-sm text-amber-800">Audit history is unavailable. Apply the admin audit-log migration and verify the backend table permissions. Other administration data remains available. <span className="text-xs">{auditError}</span></div>}
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[680px] text-left text-sm">
                             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
