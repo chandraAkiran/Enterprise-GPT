@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { streamAgentChat, Source, LLMProvider } from "@/lib/api";
-import { createChatSession, saveChatMessage, updateChatMessage, getChatSessions, getChatMessages } from "@/lib/chat";
+import { createChatSession, saveChatMessage, updateChatMessage, updateChatSessionTitle, getChatSessions, getChatMessages } from "@/lib/chat";
 
 interface Message { id?: string; role: "user" | "assistant"; content: string; sources?: Source[]; feedback?: "helpful" | "not_helpful" | null; }
 interface ChatSession { id: string; title: string; created_at?: string; }
@@ -66,6 +66,10 @@ export default function ChatPage() {
   const [department, setDepartment] = useState("All Departments");
   const [error, setError] = useState("");
   const [copiedMessage, setCopiedMessage] = useState<number | null>(null);
+  const [sessionSearch, setSessionSearch] = useState("");
+  const [renamingSessionId, setRenamingSessionId] = useState<string | null>(null);
+  const [renameTitle, setRenameTitle] = useState("");
+  const [savingRename, setSavingRename] = useState(false);
 
   async function loadSessions() {
     try { setSessions((await getChatSessions()) ?? []); }
@@ -73,6 +77,25 @@ export default function ChatPage() {
     finally { setHistoryLoading(false); }
   }
   useEffect(() => { loadSessions(); }, []);
+
+  async function saveSessionRename(id: string) {
+    const title = renameTitle.trim();
+    if (!title || savingRename) return;
+    setSavingRename(true);
+    setError("");
+    try {
+      await updateChatSessionTitle(id, title);
+      setSessions(previous => previous.map(session =>
+        session.id === id ? { ...session, title } : session
+      ));
+      setRenamingSessionId(null);
+      setRenameTitle("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to rename conversation");
+    } finally {
+      setSavingRename(false);
+    }
+  }
 
   async function openSession(id: string) {
     if (loading) return;
@@ -221,10 +244,54 @@ export default function ChatPage() {
           <button onClick={startNewChat} disabled={loading} className="w-full rounded-xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50">＋ New conversation</button>
         </div>
         <div className="px-5 pb-2 pt-5 text-xs font-semibold uppercase tracking-wider text-slate-400">Recent conversations</div>
+        <div className="px-3 pb-3">
+          <input
+            type="search"
+            value={sessionSearch}
+            onChange={event => setSessionSearch(event.target.value)}
+            placeholder="Search conversations…"
+            aria-label="Search conversation history"
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:bg-white"
+          />
+        </div>
         <div className="flex-1 space-y-1 overflow-y-auto px-3 pb-5">
           {historyLoading && <p className="px-3 py-2 text-sm text-slate-400">Loading history…</p>}
           {!historyLoading && sessions.length === 0 && <p className="px-3 py-2 text-sm text-slate-400">Your conversations will appear here.</p>}
-          {sessions.map(s => <button key={s.id} onClick={() => openSession(s.id)} disabled={loading} title={s.title} className={`w-full truncate rounded-lg px-3 py-2.5 text-left text-sm ${sessionId === s.id ? "bg-blue-50 font-medium text-blue-700" : "text-slate-600 hover:bg-slate-50"}`}>{s.title || "Untitled conversation"}</button>)}
+          {!historyLoading && sessions.length > 0 && sessions.filter(session => (session.title || "").toLowerCase().includes(sessionSearch.trim().toLowerCase())).length === 0 && <p className="px-3 py-2 text-sm text-slate-400">No matching conversations.</p>}
+          {sessions.filter(session => (session.title || "").toLowerCase().includes(sessionSearch.trim().toLowerCase())).map(s => (
+            <div key={s.id} className={`rounded-lg px-2 py-2 ${sessionId === s.id ? "bg-blue-50" : "hover:bg-slate-50"}`}>
+              {renamingSessionId === s.id ? (
+                <form onSubmit={event => { event.preventDefault(); saveSessionRename(s.id); }} className="space-y-2">
+                  <input
+                    autoFocus
+                    value={renameTitle}
+                    onChange={event => setRenameTitle(event.target.value)}
+                    maxLength={100}
+                    aria-label="New conversation title"
+                    className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-blue-400"
+                  />
+                  <div className="flex justify-end gap-2">
+                    <button type="button" onClick={() => { setRenamingSessionId(null); setRenameTitle(""); }} className="px-2 py-1 text-xs text-slate-500">Cancel</button>
+                    <button type="submit" disabled={!renameTitle.trim() || savingRename} className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-medium text-white disabled:opacity-50">{savingRename ? "Saving…" : "Save"}</button>
+                  </div>
+                </form>
+              ) : (
+                <div className="flex items-center gap-1">
+                  <button onClick={() => openSession(s.id)} disabled={loading} title={s.title} className="min-w-0 flex-1 truncate rounded-md px-1 py-1.5 text-left text-sm text-slate-700">
+                    {s.title || "Untitled conversation"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setRenamingSessionId(s.id); setRenameTitle(s.title || ""); }}
+                    disabled={loading || savingRename}
+                    aria-label={`Rename ${s.title || "conversation"}`}
+                    title="Rename conversation"
+                    className="rounded-md px-2 py-1.5 text-xs text-slate-400 hover:bg-white hover:text-slate-700 disabled:opacity-50"
+                  >✎</button>
+                </div>
+              )}
+            </div>
+          ))}
         </div>
         <div className="border-t border-slate-100 p-4 text-xs text-slate-400">Enterprise knowledge workspace</div>
       </aside>
