@@ -149,6 +149,23 @@ def fetch_all_rows(query, page_size: int = 1000):
     return rows
 
 
+def record_admin_audit(actor_id: str, action: str, target_type: str,
+                       target_id: str, details: dict | None = None):
+    """Persist admin governance activity without storing document contents."""
+    try:
+        supabase.table("admin_audit_logs").insert({
+            "actor_id": actor_id,
+            "action": action,
+            "target_type": target_type,
+            "target_id": target_id,
+            "details": details or {},
+        }).execute()
+    except Exception as error:
+        # Audit persistence is best-effort so an audit-table outage does not
+        # turn an already-completed administrative action into a false failure.
+        print("Admin audit log error:", str(error))
+
+
 def validate_provider(
     provider: str,
 ):
@@ -290,6 +307,17 @@ def admin_update_employee_role(
         raise HTTPException(status_code=400, detail="You cannot remove your own admin role")
 
     try:
+        previous = (
+            supabase.table("profiles")
+            .select("id, role")
+            .eq("id", employee_id)
+            .maybe_single()
+            .execute()
+        )
+        if not previous.data:
+            raise HTTPException(status_code=404, detail="Employee not found")
+
+        old_role = previous.data.get("role")
         result = (
             supabase.table("profiles")
             .update({"role": new_role})
@@ -298,6 +326,15 @@ def admin_update_employee_role(
         )
         if not result.data:
             raise HTTPException(status_code=404, detail="Employee not found")
+
+        if old_role != new_role:
+            record_admin_audit(
+                actor_id=str(admin.id),
+                action="employee_role_changed",
+                target_type="employee",
+                target_id=employee_id,
+                details={"from_role": old_role, "to_role": new_role},
+            )
         return {"employee": result.data[0]}
     except HTTPException:
         raise
@@ -1361,6 +1398,28 @@ def admin_ai_usage(user=Depends(get_current_admin)):
         raise HTTPException(status_code=500, detail="Failed to load AI usage analytics")
 
 
+
+
+# =====================================================
+# ADMIN - GOVERNANCE AUDIT LOG
+# =====================================================
+
+@app.get("/admin/audit-logs")
+def admin_get_audit_logs(admin=Depends(get_current_admin)):
+    """Return recent role and document governance actions."""
+    try:
+        logs = fetch_all_rows(
+            supabase.table("admin_audit_logs")
+            .select("id, actor_id, action, target_type, target_id, details, created_at")
+            .order("created_at", desc=True)
+            .limit(200)
+        )
+        return {"audit_logs": logs}
+    except Exception as error:
+        print("Admin audit log retrieval error:", str(error))
+        raise HTTPException(status_code=500, detail="Failed to load audit logs")
+
+
 # =====================================================
 # ADMIN - DELETE ANY USER DOCUMENT
 # =====================================================
@@ -1459,6 +1518,16 @@ def admin_delete_document(
             .execute()
         )
 
+        record_admin_audit(
+            actor_id=str(admin.id),
+            action="document_deleted",
+            target_type="document",
+            target_id=document_id,
+            details={
+                "document_name": document.get("document_name") or document.get("file_name"),
+                "owner_id": document_owner_id,
+            },
+        )
 
         # ---------------------------------------------
         # Success
