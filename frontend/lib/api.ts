@@ -908,6 +908,45 @@ export async function getAdminAIUsage(): Promise<AIUsageAnalytics> {
 }
 
 
+
+export interface EmployeeActivityRow {
+    user_id: string;
+    name: string;
+    email: string | null;
+    department: string;
+    job_title: string | null;
+    role: "user" | "admin";
+    document_uploads: number;
+    chat_sessions: number;
+    ai_requests: number;
+    successful_requests: number;
+    failed_requests: number;
+    tokens_recorded: number;
+    last_activity_at: string | null;
+}
+
+export interface EmployeeActivityAnalytics {
+    period_days: number;
+    employees: EmployeeActivityRow[];
+    totals: {
+        employees: number;
+        active_employees: number;
+        document_uploads: number;
+        chat_sessions: number;
+        ai_requests: number;
+    };
+}
+
+export async function getAdminEmployeeActivity(): Promise<EmployeeActivityAnalytics> {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/admin/employee-activity`, { headers });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load employee activity");
+    }
+    return response.json();
+}
+
 export interface AdminAuditLog {
     id: number;
     actor_id: string | null;
