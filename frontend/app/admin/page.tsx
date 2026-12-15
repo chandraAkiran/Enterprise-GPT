@@ -5,13 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "../../lib/supabase/client";
 import {
-    DepartmentAnalytics,
-    EmployeeProfile,
     adminDeleteDocument,
     getAdminAnalytics,
     getAdminDocuments,
     getAdminEmployees,
 } from "../../lib/api";
+import type { DepartmentAnalytics, EmployeeProfile } from "../../lib/api";
 
 interface AdminDocument {
     id: string;
@@ -172,7 +171,7 @@ export default function AdminPage() {
                         <p className="mt-1 text-sm text-slate-500">Common organization management tasks.</p>
                         <div className="mt-5 space-y-3">
                             <Link href="/admin/employees" className="flex items-center justify-between rounded-xl border border-slate-200 p-4 hover:border-indigo-300 hover:bg-indigo-50/40"><div><p className="font-semibold text-slate-800">Employee management</p><p className="mt-1 text-xs text-slate-500">Search employees and manage administrator roles.</p></div><span className="text-slate-400">→</span></Link>
-                            <Link href="/admin/analytics" className="flex items-center justify-between rounded-xl border border-slate-200 p-4 hover:border-indigo-300 hover:bg-indigo-50/40"><div><p className="font-semibold text-slate-800">Usage & knowledge analytics</p><p className="mt-1 text-xs text-slate-500">Explore department coverage and document metrics.</p></div><span className="text-slate-400">→</span></Link>
+                            <Link href="/dashboard" className="flex items-center justify-between rounded-xl border border-slate-200 p-4 hover:border-indigo-300 hover:bg-indigo-50/40"><div><p className="font-semibold text-slate-800">Usage & knowledge analytics</p><p className="mt-1 text-xs text-slate-500">Explore department coverage and document metrics.</p></div><span className="text-slate-400">→</span></Link>
                             <Link href="/documents" className="flex items-center justify-between rounded-xl border border-slate-200 p-4 hover:border-indigo-300 hover:bg-indigo-50/40"><div><p className="font-semibold text-slate-800">Knowledge library</p><p className="mt-1 text-xs text-slate-500">Upload and review shared company documents.</p></div><span className="text-slate-400">→</span></Link>
                         </div>
                     </div>
