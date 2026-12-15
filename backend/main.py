@@ -2,6 +2,7 @@ import os
 import uuid
 import json
 import time
+import hashlib
 from datetime import date as date_type, datetime, time as datetime_time, timezone
 
 from telemetry import record_ai_usage
@@ -398,6 +399,17 @@ async def upload_document(
     if not contents.startswith(b"%PDF-"):
         raise HTTPException(status_code=400, detail="The selected file is not a valid PDF")
 
+    file_hash = hashlib.sha256(contents).hexdigest()
+    try:
+        duplicate = supabase.table("documents").select("id").eq("file_hash", file_hash).limit(1).execute()
+        if duplicate.data:
+            raise HTTPException(status_code=409, detail="This exact PDF has already been uploaded. Open the existing document instead.")
+    except HTTPException:
+        raise
+    except Exception as error:
+        print("Duplicate check error:", str(error))
+        raise HTTPException(status_code=500, detail="Could not verify whether this PDF is a duplicate")
+
     storage_path = f"{user_id}/{document_id}_{original_filename}"
     safe_filename = f"{user_id}_{document_id}_{original_filename}"
     file_path = DOCUMENT_DIR / safe_filename
@@ -428,6 +440,8 @@ async def upload_document(
             "effective_date": effective_date or None,
             "description": (description or "").strip() or None,
             "status": "processing",
+            "file_hash": file_hash,
+            "processing_error": None,
         }).execute()
         db_created = True
 
@@ -453,6 +467,7 @@ async def upload_document(
             "page_count": len(pages),
             "chunk_count": chunk_count,
             "status": "ready",
+            "processing_error": None,
         }).eq("id", document_id).eq("user_id", user_id).execute()
 
         return {
@@ -472,16 +487,13 @@ async def upload_document(
         if db_created:
             try:
                 supabase.table("documents").update({
-                    "status": "failed"
+                    "status": "failed",
+                    "processing_error": str(error)[:500],
                 }).eq("id", document_id).eq("user_id", user_id).execute()
             except Exception as db_error:
                 print("Database cleanup error:", str(db_error))
 
-        if storage_uploaded:
-            try:
-                supabase.storage.from_("documents").remove([storage_path])
-            except Exception as storage_error:
-                print("Storage cleanup error:", str(storage_error))
+        # Keep the source PDF in private storage so indexing can be retried.
 
         raise HTTPException(status_code=500, detail=str(error))
 
@@ -491,6 +503,65 @@ async def upload_document(
                 file_path.unlink()
             except Exception as cleanup_error:
                 print("Temporary file cleanup error:", str(cleanup_error))
+
+
+
+# =====================================================
+# RETRY FAILED DOCUMENT PROCESSING
+# =====================================================
+
+@app.post("/documents/{document_id}/retry")
+def retry_document_processing(document_id: str, user=Depends(get_current_user)):
+    user_id = str(user.id)
+    try:
+        result = (supabase.table("documents").select("*")
+            .eq("id", document_id).eq("user_id", user_id)
+            .maybe_single().execute())
+        document = result.data
+        if not document:
+            raise HTTPException(status_code=404, detail="Document not found or you do not own this document")
+        if document.get("status") != "failed":
+            raise HTTPException(status_code=409, detail="Only failed documents can be retried")
+        storage_path = document.get("file_path")
+        if not storage_path:
+            raise HTTPException(status_code=422, detail="The original PDF is unavailable. Upload the document again.")
+
+        contents = bytes(supabase.storage.from_("documents").download(storage_path))
+        if not contents.startswith(b"%PDF-"):
+            raise HTTPException(status_code=422, detail="The stored source is not a valid PDF. Upload it again.")
+
+        safe_filename = f"{user_id}_{document_id}_{Path(document['file_name']).name}"
+        file_path = DOCUMENT_DIR / safe_filename
+        file_path.write_bytes(contents)
+        try:
+            supabase.table("documents").update({"status": "processing", "processing_error": None}).eq("id", document_id).eq("user_id", user_id).execute()
+            pages = extract_pdf_pages(file_path)
+            chunks = create_chunks(pages)
+            if not chunks:
+                raise ValueError("No readable text could be extracted from this PDF.")
+            embeddings = [generate_embedding(chunk["text"]) for chunk in chunks]
+            delete_document(user_id=user_id, document_id=document_id)
+            chunk_count = add_documents(chunks=chunks, embeddings=embeddings, user_id=user_id,
+                document_id=document_id, department=document.get("department") or "General")
+            supabase.table("documents").update({
+                "page_count": len(pages), "chunk_count": chunk_count,
+                "status": "ready", "processing_error": None,
+            }).eq("id", document_id).eq("user_id", user_id).execute()
+            return {"message": "Document processed successfully", "document_id": document_id,
+                "pages": len(pages), "chunks": chunk_count, "status": "ready"}
+        except Exception as error:
+            supabase.table("documents").update({
+                "status": "failed", "processing_error": str(error)[:500],
+            }).eq("id", document_id).eq("user_id", user_id).execute()
+            raise HTTPException(status_code=500, detail=f"Document processing failed: {str(error)[:300]}")
+        finally:
+            if file_path.exists():
+                file_path.unlink()
+    except HTTPException:
+        raise
+    except Exception as error:
+        print("Document retry error:", str(error))
+        raise HTTPException(status_code=500, detail="Could not retry document processing. Check backend logs and storage availability.")
 
 
 # =====================================================
