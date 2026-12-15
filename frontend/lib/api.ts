@@ -346,8 +346,7 @@ export async function agentChat(
 
             body: JSON.stringify({
                 question,
-                provider,
-                department
+                provider
             }),
         }
     );
@@ -430,7 +429,8 @@ export async function streamAgentChat(
 
             body: JSON.stringify({
                 question,
-                provider
+                provider,
+                department
             }),
         }
     );
