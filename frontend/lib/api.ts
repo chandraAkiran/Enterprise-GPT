@@ -423,7 +423,8 @@ export async function streamAgentChat(
     onSources: (
         sources: Source[]
     ) => void,
-    department: string = "All Departments"
+    department: string = "All Departments",
+    conversationHistory: Array<{ role: "user" | "assistant"; content: string }> = []
 ) {
 
     const authHeaders =
@@ -444,7 +445,8 @@ export async function streamAgentChat(
             body: JSON.stringify({
                 question,
                 provider,
-                department
+                department,
+                conversation_history: conversationHistory
             }),
         }
     );
