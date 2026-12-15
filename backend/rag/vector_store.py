@@ -29,7 +29,8 @@ def add_documents(
     chunks,
     embeddings,
     user_id,
-    document_id
+    document_id,
+    department="General",
 ):
 
     ids = []
@@ -60,6 +61,8 @@ def add_documents(
             "user_id": user_id,
 
             "document_id": document_id,
+
+            "department": department,
 
             "source": chunk["source"],
 
@@ -97,22 +100,28 @@ def add_documents(
 
 def search_documents(
     query_embedding,
-    user_id,
+    user_id=None,
+    department=None,
     top_k=5
 ):
 
-    results = collection.query(
+    filters = []
+    if user_id:
+        filters.append({"user_id": user_id})
+    if department:
+        filters.append({"department": department})
 
-        query_embeddings=[
-            query_embedding
-        ],
+    query_args = {
+        "query_embeddings": [query_embedding],
+        "n_results": top_k,
+    }
 
-        n_results=top_k,
+    if len(filters) == 1:
+        query_args["where"] = filters[0]
+    elif len(filters) > 1:
+        query_args["where"] = {"$and": filters}
 
-        where={
-            "user_id": user_id
-        }
-    )
+    results = collection.query(**query_args)
 
     return results
 
