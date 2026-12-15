@@ -2,6 +2,7 @@ import os
 import uuid
 import json
 import time
+from datetime import date as date_type, datetime, time as datetime_time, timezone
 
 from telemetry import record_ai_usage
 from config import GEMINI_MODEL
@@ -1408,17 +1409,34 @@ def admin_ai_usage(user=Depends(get_current_admin)):
 def admin_get_audit_logs(
     offset: int = 0,
     limit: int = 25,
+    action: str | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
     admin=Depends(get_current_admin),
 ):
     """Return a bounded page of recent role and document governance actions."""
     if offset < 0:
         raise HTTPException(status_code=400, detail="Offset cannot be negative")
     limit = max(1, min(limit, 100))
+    if action and action not in {"employee_role_changed", "document_deleted"}:
+        raise HTTPException(status_code=400, detail="Unsupported audit action filter")
     try:
-        result = (
+        query = (
             supabase.table("admin_audit_logs")
             .select("id, actor_id, action, target_type, target_id, details, created_at")
-            .order("created_at", desc=True)
+        )
+        if action:
+            query = query.eq("action", action)
+        if start_date:
+            parsed_start = date_type.fromisoformat(start_date)
+            query = query.gte("created_at", datetime.combine(parsed_start, datetime_time.min, tzinfo=timezone.utc).isoformat())
+        if end_date:
+            parsed_end = date_type.fromisoformat(end_date)
+            query = query.lte("created_at", datetime.combine(parsed_end, datetime_time.max, tzinfo=timezone.utc).isoformat())
+        if start_date and end_date and date_type.fromisoformat(start_date) > date_type.fromisoformat(end_date):
+            raise HTTPException(status_code=400, detail="Start date must be on or before end date")
+        result = (
+            query.order("created_at", desc=True)
             .range(offset, offset + limit)
             .execute()
         )
@@ -1429,6 +1447,10 @@ def admin_get_audit_logs(
             "limit": limit,
             "has_more": len(rows) > limit,
         }
+    except HTTPException:
+        raise
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Dates must use YYYY-MM-DD format")
     except Exception as error:
         print("Admin audit log retrieval error:", str(error))
         raise HTTPException(status_code=500, detail="Failed to load audit logs")
