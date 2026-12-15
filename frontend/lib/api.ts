@@ -825,3 +825,43 @@ export async function streamChat(
 
     return fullAnswer;
 }
+
+
+export interface DepartmentAnalytics {
+    totals: {
+        documents: number;
+        departments: number;
+        pages: number;
+        chunks: number;
+        chat_sessions: number;
+        chat_messages: number;
+    };
+    status_counts: Record<string, number>;
+    departments: Array<{
+        department: string;
+        documents: number;
+        pages: number;
+        chunks: number;
+    }>;
+    recent_documents: Array<{
+        id: string;
+        file_name: string;
+        department?: string;
+        status?: string;
+        created_at?: string;
+        page_count?: number;
+        chunk_count?: number;
+    }>;
+}
+
+export async function getAdminAnalytics(): Promise<DepartmentAnalytics> {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/admin/analytics`, { headers });
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load department analytics");
+    }
+
+    return response.json();
+}
