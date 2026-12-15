@@ -749,7 +749,7 @@ def get_documents(
 @app.delete("/documents/{document_id}")
 def delete_user_document(
     document_id: str,
-    user=Depends(get_current_user),
+    user=Depends(get_current_admin),
 ):
 
     user_id = str(
@@ -1021,7 +1021,7 @@ def admin_get_documents(
 
 @app.get("/admin/analytics")
 def admin_department_analytics(
-    user=Depends(get_current_user),
+    user=Depends(get_current_admin),
 ):
     """Aggregate enterprise-wide document and chat usage metrics."""
     try:
