@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { streamAgentChat, Source, LLMProvider } from "@/lib/api";
-import { createChatSession, saveChatMessage, updateChatMessage, updateChatSessionTitle, getChatSessions, getChatMessages } from "@/lib/chat";
+import { createChatSession, saveChatMessage, updateChatMessage, updateChatSessionTitle, deleteChatSession, getChatSessions, getChatMessages } from "@/lib/chat";
 
 interface Message { id?: string; role: "user" | "assistant"; content: string; sources?: Source[]; feedback?: "helpful" | "not_helpful" | null; }
 interface ChatSession { id: string; title: string; created_at?: string; }
@@ -70,6 +70,7 @@ export default function ChatPage() {
   const [renamingSessionId, setRenamingSessionId] = useState<string | null>(null);
   const [renameTitle, setRenameTitle] = useState("");
   const [savingRename, setSavingRename] = useState(false);
+  const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportedAt, setExportedAt] = useState("");
 
@@ -109,6 +110,32 @@ export default function ChatPage() {
       setError(err instanceof Error ? err.message : "Unable to rename conversation");
     } finally {
       setSavingRename(false);
+    }
+  }
+
+  async function handleDeleteSession(session: ChatSession) {
+    if (loading || deletingSessionId) return;
+    const confirmed = window.confirm(`Delete "${session.title || "Untitled conversation"}" and all its messages? This cannot be undone.`);
+    if (!confirmed) return;
+
+    setDeletingSessionId(session.id);
+    setError("");
+    try {
+      await deleteChatSession(session.id);
+      setSessions(previous => previous.filter(item => item.id !== session.id));
+      if (sessionId === session.id) {
+        setSessionId(null);
+        setMessages([]);
+        setQuestion("");
+      }
+      if (renamingSessionId === session.id) {
+        setRenamingSessionId(null);
+        setRenameTitle("");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to delete conversation");
+    } finally {
+      setDeletingSessionId(null);
     }
   }
 
@@ -347,6 +374,14 @@ export default function ChatPage() {
                     title="Rename conversation"
                     className="rounded-md px-2 py-1.5 text-xs text-slate-400 hover:bg-white hover:text-slate-700 disabled:opacity-50"
                   >✎</button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSession(s)}
+                    disabled={loading || savingRename || !!deletingSessionId}
+                    aria-label={`Delete ${s.title || "conversation"}`}
+                    title="Delete conversation"
+                    className="rounded-md px-2 py-1.5 text-xs text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                  >{deletingSessionId === s.id ? "…" : "×"}</button>
                 </div>
               )}
             </div>
