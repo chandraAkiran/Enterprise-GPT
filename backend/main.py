@@ -1021,7 +1021,7 @@ def admin_get_documents(
 
 @app.get("/admin/analytics")
 def admin_department_analytics(
-    admin=Depends(get_current_admin),
+    user=Depends(get_current_user),
 ):
     """Aggregate enterprise-wide document and chat usage metrics."""
     try:
