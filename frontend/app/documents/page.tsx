@@ -83,7 +83,8 @@ export default function DocumentsPage() {
 
             const result =
                 await uploadDocument(
-                    file
+                    file,
+                    department
                 );
 
 
