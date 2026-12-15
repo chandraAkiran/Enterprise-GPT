@@ -522,6 +522,21 @@ async def upload_document(
             "processing_error": None,
         }).eq("id", document_id).eq("user_id", user_id).execute()
         activate_document_version({"id": document_id, "document_group_id": document_group_id})
+        record_admin_audit(
+            actor_id=user_id,
+            action="document_version_uploaded" if version_number > 1 else "document_uploaded",
+            target_type="document",
+            target_id=document_id,
+            details={
+                "document_name": (document_name or original_filename).strip(),
+                "file_name": original_filename,
+                "department": normalized_department,
+                "version_number": version_number,
+                "document_group_id": document_group_id,
+                "page_count": len(pages),
+                "chunk_count": chunk_count,
+            },
+        )
 
         return {
             "message": "Document version uploaded successfully" if version_number > 1 else "Document uploaded successfully",
@@ -602,12 +617,35 @@ def retry_document_processing(document_id: str, user=Depends(get_current_user)):
                 "status": "ready", "processing_error": None,
             }).eq("id", document_id).eq("user_id", user_id).execute()
             activate_document_version(document)
+            record_admin_audit(
+                actor_id=user_id,
+                action="document_processing_retry_succeeded",
+                target_type="document",
+                target_id=document_id,
+                details={
+                    "document_name": document.get("document_name") or document.get("file_name"),
+                    "version_number": document.get("version_number") or 1,
+                    "page_count": len(pages),
+                    "chunk_count": chunk_count,
+                },
+            )
             return {"message": "Document processed successfully", "document_id": document_id,
                 "pages": len(pages), "chunks": chunk_count, "status": "ready"}
         except Exception as error:
             supabase.table("documents").update({
                 "status": "failed", "processing_error": str(error)[:500],
             }).eq("id", document_id).eq("user_id", user_id).execute()
+            record_admin_audit(
+                actor_id=user_id,
+                action="document_processing_retry_failed",
+                target_type="document",
+                target_id=document_id,
+                details={
+                    "document_name": document.get("document_name") or document.get("file_name"),
+                    "version_number": document.get("version_number") or 1,
+                    "error_category": type(error).__name__,
+                },
+            )
             raise HTTPException(status_code=500, detail=f"Document processing failed: {str(error)[:300]}")
         finally:
             if file_path.exists():
@@ -1627,11 +1665,19 @@ def admin_get_audit_logs(
     end_date: str | None = None,
     admin=Depends(get_current_admin),
 ):
-    """Return a bounded page of recent role and document governance actions."""
+    """Return a bounded page of employee and administrator governance events."""
     if offset < 0:
         raise HTTPException(status_code=400, detail="Offset cannot be negative")
     limit = max(1, min(limit, 100))
-    if action and action not in {"employee_role_changed", "document_deleted"}:
+    supported_actions = {
+        "employee_role_changed",
+        "document_deleted",
+        "document_uploaded",
+        "document_version_uploaded",
+        "document_processing_retry_succeeded",
+        "document_processing_retry_failed",
+    }
+    if action and action not in supported_actions:
         raise HTTPException(status_code=400, detail="Unsupported audit action filter")
     try:
         query = (
