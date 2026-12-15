@@ -1465,6 +1465,10 @@ def admin_employee_activity(
             "document_uploads": sum(row["document_uploads"] for row in rows),
             "chat_sessions": sum(row["chat_sessions"] for row in rows), "ai_requests": sum(row["ai_requests"] for row in rows),
         }}
+    except HTTPException:
+        raise
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Dates must use YYYY-MM-DD format")
     except Exception as error:
         print("Admin employee activity analytics error:", str(error))
         raise HTTPException(status_code=500, detail="Failed to load employee activity analytics")
