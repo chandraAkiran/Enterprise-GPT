@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { streamAgentChat, Source, LLMProvider } from "@/lib/api";
-import { createChatSession, saveChatMessage, getChatSessions, getChatMessages } from "@/lib/chat";
+import { createChatSession, saveChatMessage, updateChatMessage, getChatSessions, getChatMessages } from "@/lib/chat";
 
-interface Message { role: "user" | "assistant"; content: string; sources?: Source[]; }
+interface Message { id?: string; role: "user" | "assistant"; content: string; sources?: Source[]; }
 interface ChatSession { id: string; title: string; created_at?: string; }
 
 const departments = ["All Departments", "Engineering", "HR", "Delivery", "Finance", "Sales", "Operations", "IT", "Legal", "General"];
@@ -80,7 +80,7 @@ export default function ChatPage() {
       setHistoryLoading(true);
       const data = await getChatMessages(id);
       setSessionId(id);
-      setMessages((data ?? []).map((m: { role: "user" | "assistant"; content: string }) => ({ role: m.role, content: m.content })));
+      setMessages((data ?? []).map((m: { id: string; role: "user" | "assistant"; content: string }) => ({ id: m.id, role: m.role, content: m.content })));
     } catch (err) { setError(err instanceof Error ? err.message : "Unable to load conversation"); }
     finally { setHistoryLoading(false); }
   }
@@ -92,6 +92,64 @@ export default function ChatPage() {
       window.setTimeout(() => setCopiedMessage(current => current === index ? null : current), 1800);
     } catch {
       setError("Unable to copy the answer. Check your browser clipboard permissions.");
+    }
+  }
+
+  async function regenerateAnswer(index: number) {
+    if (loading || !sessionId) return;
+    const assistantMessage = messages[index];
+    const previousUserMessage = messages[index - 1];
+    if (assistantMessage?.role !== "assistant" || previousUserMessage?.role !== "user") return;
+
+    const originalQuestion = previousUserMessage.content;
+    const conversationHistory = messages
+      .slice(0, index - 1)
+      .filter(message => message.content.trim())
+      .slice(-10)
+      .map(message => ({ role: message.role, content: message.content }));
+
+    setError("");
+    setLoading(true);
+    setMessages(previous => previous.map((message, messageIndex) =>
+      messageIndex === index ? { ...message, content: "", sources: [] } : message
+    ));
+
+    try {
+      const fullAnswer = await streamAgentChat(
+        originalQuestion,
+        provider,
+        chunk => setMessages(previous => previous.map((message, messageIndex) =>
+          messageIndex === index && message.role === "assistant"
+            ? { ...message, content: message.content + chunk }
+            : message
+        )),
+        sources => setMessages(previous => previous.map((message, messageIndex) =>
+          messageIndex === index && message.role === "assistant"
+            ? { ...message, sources }
+            : message
+        )),
+        department,
+        conversationHistory
+      );
+
+      if (assistantMessage.id) {
+        await updateChatMessage(sessionId, assistantMessage.id, fullAnswer);
+      } else {
+        const saved = await saveChatMessage(sessionId, "assistant", fullAnswer);
+        setMessages(previous => previous.map((message, messageIndex) =>
+          messageIndex === index ? { ...message, id: saved.id } : message
+        ));
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unable to regenerate answer";
+      setError(message);
+      setMessages(previous => previous.map((item, messageIndex) =>
+        messageIndex === index && item.role === "assistant"
+          ? { ...item, content: "I couldn't regenerate that answer. Please try again." }
+          : item
+      ));
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -127,7 +185,7 @@ export default function ChatPage() {
         department,
         conversationHistory
       );
-      await saveChatMessage(currentSessionId!, "assistant", fullAnswer);
+      const savedAssistant = await saveChatMessage(currentSessionId!, "assistant", fullAnswer);\n      setMessages(previous => previous.map((message, index) => index === previous.length - 1 ? { ...message, id: savedAssistant.id } : message));
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong";
       setError(message);
@@ -164,7 +222,7 @@ export default function ChatPage() {
             {messages.length === 0 ? <div className="pt-10 md:pt-20">
               <div className="mx-auto max-w-2xl text-center"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-2xl text-white shadow-lg shadow-blue-200">✦</div><h2 className="mt-5 text-3xl font-bold tracking-tight">What would you like to know?</h2><p className="mt-2 text-slate-500">Search company knowledge across departments. Choose a department only when you want to narrow your search.</p></div>
               <div className="mt-9 grid gap-3 sm:grid-cols-2">{suggestions.map(s => <button key={s} onClick={() => setQuestion(s)} className="rounded-xl border border-slate-200 bg-white p-4 text-left text-sm text-slate-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50/40">{s}<span className="mt-2 block text-xs text-slate-400">Suggested question ↗</span></button>)}</div>
-            </div> : messages.map((m, i) => <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}><article className={m.role === "user" ? "max-w-[85%] rounded-2xl rounded-br-md bg-slate-900 px-5 py-4 text-white shadow-sm" : "max-w-[90%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-5 py-4 shadow-sm"}><div>{m.content ? <MarkdownMessage content={m.content} /> : (loading && i === messages.length - 1 ? <p className="text-sm text-slate-500">Searching company knowledge…</p> : null)}</div>{m.role === "assistant" && !!m.content && <div className="mt-3 flex items-center justify-end border-t border-slate-100 pt-2"><button type="button" onClick={() => copyAnswer(m.content, i)} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800">{copiedMessage === i ? "✓ Copied" : "Copy answer"}</button></div>}{!!m.sources?.length && <div className="mt-4 border-t border-slate-100 pt-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Sources used</p><div className="grid gap-2 sm:grid-cols-2">{m.sources.map((source, j) => <div key={`${source.source}-${source.page}-${j}`} className="flex min-w-0 items-start gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2"><span className="mt-0.5 text-blue-600">↗</span><span className="min-w-0 text-xs text-slate-700"><span className="block truncate font-medium" title={source.source}>{source.source}</span><span className="mt-0.5 block text-slate-500">Page {source.page}</span></span></div>)}</div></div>}</article></div>)}
+            </div> : messages.map((m, i) => <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}><article className={m.role === "user" ? "max-w-[85%] rounded-2xl rounded-br-md bg-slate-900 px-5 py-4 text-white shadow-sm" : "max-w-[90%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-5 py-4 shadow-sm"}><div>{m.content ? <MarkdownMessage content={m.content} /> : (loading && i === messages.length - 1 ? <p className="text-sm text-slate-500">Searching company knowledge…</p> : null)}</div>{m.role === "assistant" && !!m.content && <div className="mt-3 flex items-center justify-end border-t border-slate-100 pt-2"><button type="button" onClick={() => copyAnswer(m.content, i)} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800">{copiedMessage === i ? "✓ Copied" : "Copy answer"}</button>{m.role === "assistant" && i > 0 && messages[i - 1]?.role === "user" && <button type="button" onClick={() => regenerateAnswer(i)} disabled={loading} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50">↻ Regenerate</button>}</div>}{!!m.sources?.length && <div className="mt-4 border-t border-slate-100 pt-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Sources used</p><div className="grid gap-2 sm:grid-cols-2">{m.sources.map((source, j) => <div key={`${source.source}-${source.page}-${j}`} className="flex min-w-0 items-start gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2"><span className="mt-0.5 text-blue-600">↗</span><span className="min-w-0 text-xs text-slate-700"><span className="block truncate font-medium" title={source.source}>{source.source}</span><span className="mt-0.5 block text-slate-500">Page {source.page}</span></span></div>)}</div></div>}</article></div>)}
             {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           </div>
         </div>
