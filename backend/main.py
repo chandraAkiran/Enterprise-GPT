@@ -29,6 +29,7 @@ from auth import (
     supabase,
     get_current_user,
     get_current_admin,
+    get_user_access_scope,
 )
 
 from ingestion.pdf_loader import (
@@ -184,6 +185,7 @@ async def upload_document(
         raise HTTPException(status_code=400, detail="Only PDF files are supported")
 
     user_id = str(user.id)
+    access_scope = get_user_access_scope(user)
     document_id = str(uuid.uuid4())
     contents = await file.read()
 
@@ -208,7 +210,11 @@ async def upload_document(
         )
         storage_uploaded = True
 
-        normalized_department = (department or "General").strip()
+        normalized_department = (
+            (department or "General").strip()
+            if access_scope["is_admin"]
+            else access_scope["department"]
+        )
         if not normalized_department:
             normalized_department = "General"
         if len(normalized_department) > 80:
@@ -242,6 +248,7 @@ async def upload_document(
             embeddings=embeddings,
             user_id=user_id,
             document_id=document_id,
+            department=normalized_department,
         )
 
         supabase.table("documents").update({
@@ -301,6 +308,7 @@ def chat(
     user_id = str(
         user.id
     )
+    access_scope = get_user_access_scope(user)
 
 
     # -------------------------------------------------
@@ -324,6 +332,7 @@ def chat(
         result = ask_question(
             question=request.question,
             user_id=user_id,
+            department=access_scope["department"],
         )
 
 
@@ -387,6 +396,7 @@ def chat_stream(
             response_stream = stream_question(
                 question=request.question,
                 user_id=user_id,
+                department=access_scope["department"],
             )
 
 
@@ -487,6 +497,7 @@ def agent_chat(
             question=request.question,
             user_id=user_id,
             provider=provider,
+            department=access_scope["department"],
         )
 
 
@@ -624,6 +635,7 @@ def agent_chat_stream(
                 question=request.question,
                 user_id=user_id,
                 provider=provider,
+                department=access_scope["department"],
             )
 
 
@@ -695,21 +707,25 @@ def get_documents(
 
     try:
 
-        result = (
+        access_scope = get_user_access_scope(user)
+        query = (
             supabase
             .table("documents")
             .select("*")
-            .eq(
-                "user_id",
-                user_id
-            )
             .order(
                 "created_at",
                 desc=True
             )
             .execute()
         )
-
+        if not access_scope["is_admin"]:
+            query = (
+                supabase.table("documents")
+                .select("*")
+                .eq("department", access_scope["department"])
+                .order("created_at", desc=True)
+            )
+        result = query.execute()
 
         return {
             "documents":
