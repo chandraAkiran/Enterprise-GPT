@@ -8,10 +8,11 @@ import {
     adminDeleteDocument,
     getAdminAnalytics,
     getAdminAIUsage,
+    getAdminAuditLogs,
     getAdminDocuments,
     getAdminEmployees,
 } from "../../lib/api";
-import type { AIUsageAnalytics, DepartmentAnalytics, EmployeeProfile } from "../../lib/api";
+import type { AdminAuditLog, AIUsageAnalytics, DepartmentAnalytics, EmployeeProfile } from "../../lib/api";
 
 interface AdminDocument {
     id: string;
@@ -31,6 +32,7 @@ export default function AdminPage() {
     const router = useRouter();
     const [analytics, setAnalytics] = useState<DepartmentAnalytics | null>(null);
     const [aiUsage, setAiUsage] = useState<AIUsageAnalytics | null>(null);
+    const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>([]);
     const [employees, setEmployees] = useState<EmployeeProfile[]>([]);
     const [documents, setDocuments] = useState<AdminDocument[]>([]);
     const [email, setEmail] = useState("");
@@ -52,16 +54,18 @@ export default function AdminPage() {
             setEmail(user.email ?? "");
 
             // All organization-wide data is fetched through admin-protected backend APIs.
-            const [metrics, usageMetrics, employeeData, documentData] = await Promise.all([
+            const [metrics, usageMetrics, employeeData, documentData, auditData] = await Promise.all([
                 getAdminAnalytics(),
                 getAdminAIUsage(),
                 getAdminEmployees(),
                 getAdminDocuments(),
+                getAdminAuditLogs(),
             ]);
             setAnalytics(metrics);
             setAiUsage(usageMetrics);
             setEmployees(employeeData.employees ?? []);
             setDocuments(documentData.documents ?? []);
+            setAuditLogs(auditData.audit_logs ?? []);
         } catch (err) {
             setError(err instanceof Error ? err.message : "Unable to load administration data.");
         } finally {
@@ -369,6 +373,37 @@ export default function AdminPage() {
                             <Link href="/documents" className="flex items-center justify-between rounded-xl border border-slate-200 p-4 hover:border-indigo-300 hover:bg-indigo-50/40"><div><p className="font-semibold text-slate-800">Knowledge library</p><p className="mt-1 text-xs text-slate-500">Upload and review shared company documents.</p></div><span className="text-slate-400">→</span></Link>
                         </div>
                     </div>
+                </section>
+
+                <section className="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="border-b border-slate-100 p-6">
+                        <h2 className="text-lg font-semibold text-slate-950">Admin audit trail</h2>
+                        <p className="mt-1 text-sm text-slate-500">Recent administrator role changes and document deletions.</p>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[680px] text-left text-sm">
+                            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                                <tr><th className="px-6 py-3 font-medium">Action</th><th className="px-6 py-3 font-medium">Target</th><th className="px-6 py-3 font-medium">Details</th><th className="px-6 py-3 font-medium">Administrator ID</th><th className="px-6 py-3 font-medium">Date</th></tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {auditLogs.map((log) => (
+                                    <tr key={log.id}>
+                                        <td className="px-6 py-4 font-medium text-slate-800">{log.action.replaceAll("_", " ")}</td>
+                                        <td className="px-6 py-4 text-slate-600">{log.target_type} · <code className="text-xs">{log.target_id}</code></td>
+                                        <td className="px-6 py-4 text-slate-600">
+                                            {log.action === "employee_role_changed"
+                                                ? `${String(log.details.from_role ?? "—")} → ${String(log.details.to_role ?? "—")}`
+                                                : String(log.details.document_name ?? "Document removed")}
+                                        </td>
+                                        <td className="px-6 py-4 text-xs text-slate-500">{log.actor_id ?? "System / unavailable"}</td>
+                                        <td className="px-6 py-4 text-slate-500">{date(log.created_at)}</td>
+                                    </tr>
+                                ))}
+                                {auditLogs.length === 0 && <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-500">No administrator actions have been recorded yet. Apply the audit-log migration and make an admin change to populate this table.</td></tr>}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div className="border-t border-slate-100 px-6 py-3 text-xs text-slate-400">Showing the latest {auditLogs.length} recorded governance events. Audit details exclude document contents.</div>
                 </section>
 
                 <section className="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
