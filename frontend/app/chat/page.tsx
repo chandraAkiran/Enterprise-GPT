@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { streamAgentChat, Source, LLMProvider } from "@/lib/api";
 import { createChatSession, saveChatMessage, updateChatMessage, getChatSessions, getChatMessages } from "@/lib/chat";
 
-interface Message { id?: string; role: "user" | "assistant"; content: string; sources?: Source[]; }
+interface Message { id?: string; role: "user" | "assistant"; content: string; sources?: Source[]; feedback?: "helpful" | "not_helpful" | null; }
 interface ChatSession { id: string; title: string; created_at?: string; }
 
 const departments = ["All Departments", "Engineering", "HR", "Delivery", "Finance", "Sales", "Operations", "IT", "Legal", "General"];
@@ -80,7 +80,7 @@ export default function ChatPage() {
       setHistoryLoading(true);
       const data = await getChatMessages(id);
       setSessionId(id);
-      setMessages((data ?? []).map((m: { id: string; role: "user" | "assistant"; content: string }) => ({ id: m.id, role: m.role, content: m.content })));
+      setMessages((data ?? []).map((m: { id: string; role: "user" | "assistant"; content: string; feedback?: "helpful" | "not_helpful" | null }) => ({ id: m.id, role: m.role, content: m.content, feedback: m.feedback ?? null })));
     } catch (err) { setError(err instanceof Error ? err.message : "Unable to load conversation"); }
     finally { setHistoryLoading(false); }
   }
@@ -92,6 +92,26 @@ export default function ChatPage() {
       window.setTimeout(() => setCopiedMessage(current => current === index ? null : current), 1800);
     } catch {
       setError("Unable to copy the answer. Check your browser clipboard permissions.");
+    }
+  }
+
+  async function submitAnswerFeedback(index: number, feedback: "helpful" | "not_helpful") {
+    const message = messages[index];
+    if (!message?.id || message.role !== "assistant" || !sessionId || loading) return;
+
+    const nextFeedback = message.feedback === feedback ? null : feedback;
+    setError("");
+    setMessages(previous => previous.map((item, itemIndex) =>
+      itemIndex === index ? { ...item, feedback: nextFeedback } : item
+    ));
+
+    try {
+      await updateChatMessageFeedback(sessionId, message.id, nextFeedback);
+    } catch (err) {
+      setMessages(previous => previous.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, feedback: message.feedback ?? null } : item
+      ));
+      setError(err instanceof Error ? err.message : "Unable to save answer feedback");
     }
   }
 
@@ -185,7 +205,8 @@ export default function ChatPage() {
         department,
         conversationHistory
       );
-      const savedAssistant = await saveChatMessage(currentSessionId!, "assistant", fullAnswer);\n      setMessages(previous => previous.map((message, index) => index === previous.length - 1 ? { ...message, id: savedAssistant.id } : message));
+      const savedAssistant = await saveChatMessage(currentSessionId!, "assistant", fullAnswer);
+      setMessages(previous => previous.map((message, index) => index === previous.length - 1 ? { ...message, id: savedAssistant.id } : message));
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong";
       setError(message);
@@ -222,7 +243,7 @@ export default function ChatPage() {
             {messages.length === 0 ? <div className="pt-10 md:pt-20">
               <div className="mx-auto max-w-2xl text-center"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-2xl text-white shadow-lg shadow-blue-200">✦</div><h2 className="mt-5 text-3xl font-bold tracking-tight">What would you like to know?</h2><p className="mt-2 text-slate-500">Search company knowledge across departments. Choose a department only when you want to narrow your search.</p></div>
               <div className="mt-9 grid gap-3 sm:grid-cols-2">{suggestions.map(s => <button key={s} onClick={() => setQuestion(s)} className="rounded-xl border border-slate-200 bg-white p-4 text-left text-sm text-slate-700 shadow-sm transition hover:border-blue-300 hover:bg-blue-50/40">{s}<span className="mt-2 block text-xs text-slate-400">Suggested question ↗</span></button>)}</div>
-            </div> : messages.map((m, i) => <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}><article className={m.role === "user" ? "max-w-[85%] rounded-2xl rounded-br-md bg-slate-900 px-5 py-4 text-white shadow-sm" : "max-w-[90%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-5 py-4 shadow-sm"}><div>{m.content ? <MarkdownMessage content={m.content} /> : (loading && i === messages.length - 1 ? <p className="text-sm text-slate-500">Searching company knowledge…</p> : null)}</div>{m.role === "assistant" && !!m.content && <div className="mt-3 flex items-center justify-end border-t border-slate-100 pt-2"><button type="button" onClick={() => copyAnswer(m.content, i)} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800">{copiedMessage === i ? "✓ Copied" : "Copy answer"}</button>{m.role === "assistant" && i > 0 && messages[i - 1]?.role === "user" && <button type="button" onClick={() => regenerateAnswer(i)} disabled={loading} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50">↻ Regenerate</button>}</div>}{!!m.sources?.length && <div className="mt-4 border-t border-slate-100 pt-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Sources used</p><div className="grid gap-2 sm:grid-cols-2">{m.sources.map((source, j) => <div key={`${source.source}-${source.page}-${j}`} className="flex min-w-0 items-start gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2"><span className="mt-0.5 text-blue-600">↗</span><span className="min-w-0 text-xs text-slate-700"><span className="block truncate font-medium" title={source.source}>{source.source}</span><span className="mt-0.5 block text-slate-500">Page {source.page}</span></span></div>)}</div></div>}</article></div>)}
+            </div> : messages.map((m, i) => <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}><article className={m.role === "user" ? "max-w-[85%] rounded-2xl rounded-br-md bg-slate-900 px-5 py-4 text-white shadow-sm" : "max-w-[90%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-5 py-4 shadow-sm"}><div>{m.content ? <MarkdownMessage content={m.content} /> : (loading && i === messages.length - 1 ? <p className="text-sm text-slate-500">Searching company knowledge…</p> : null)}</div>{m.role === "assistant" && !!m.content && <div className="mt-3 flex items-center justify-end border-t border-slate-100 pt-2"><button type="button" onClick={() => copyAnswer(m.content, i)} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800">{copiedMessage === i ? "✓ Copied" : "Copy answer"}</button>{m.role === "assistant" && i > 0 && messages[i - 1]?.role === "user" && <button type="button" onClick={() => regenerateAnswer(i)} disabled={loading} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50">↻ Regenerate</button>}{m.role === "assistant" && m.id && <><button type="button" aria-label="Mark answer helpful" aria-pressed={m.feedback === "helpful"} onClick={() => submitAnswerFeedback(i, "helpful")} disabled={loading} className={`rounded-lg px-2.5 py-1.5 text-xs transition disabled:opacity-50 ${m.feedback === "helpful" ? "bg-emerald-50 font-semibold text-emerald-700" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"}`}>👍 Helpful</button><button type="button" aria-label="Mark answer not helpful" aria-pressed={m.feedback === "not_helpful"} onClick={() => submitAnswerFeedback(i, "not_helpful")} disabled={loading} className={`rounded-lg px-2.5 py-1.5 text-xs transition disabled:opacity-50 ${m.feedback === "not_helpful" ? "bg-rose-50 font-semibold text-rose-700" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"}`}>👎 Not helpful</button></>}</div>}{!!m.sources?.length && <div className="mt-4 border-t border-slate-100 pt-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Sources used</p><div className="grid gap-2 sm:grid-cols-2">{m.sources.map((source, j) => <div key={`${source.source}-${source.page}-${j}`} className="flex min-w-0 items-start gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2"><span className="mt-0.5 text-blue-600">↗</span><span className="min-w-0 text-xs text-slate-700"><span className="block truncate font-medium" title={source.source}>{source.source}</span><span className="mt-0.5 block text-slate-500">Page {source.page}</span></span></div>)}</div></div>}</article></div>)}
             {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           </div>
         </div>
