@@ -7,10 +7,11 @@ import { createClient } from "../../lib/supabase/client";
 import {
     adminDeleteDocument,
     getAdminAnalytics,
+    getAdminAIUsage,
     getAdminDocuments,
     getAdminEmployees,
 } from "../../lib/api";
-import type { DepartmentAnalytics, EmployeeProfile } from "../../lib/api";
+import type { AIUsageAnalytics, DepartmentAnalytics, EmployeeProfile } from "../../lib/api";
 
 interface AdminDocument {
     id: string;
@@ -29,6 +30,7 @@ const date = (value?: string) => value ? new Date(value).toLocaleDateString() : 
 export default function AdminPage() {
     const router = useRouter();
     const [analytics, setAnalytics] = useState<DepartmentAnalytics | null>(null);
+    const [aiUsage, setAiUsage] = useState<AIUsageAnalytics | null>(null);
     const [employees, setEmployees] = useState<EmployeeProfile[]>([]);
     const [documents, setDocuments] = useState<AdminDocument[]>([]);
     const [email, setEmail] = useState("");
@@ -50,12 +52,14 @@ export default function AdminPage() {
             setEmail(user.email ?? "");
 
             // All organization-wide data is fetched through admin-protected backend APIs.
-            const [metrics, employeeData, documentData] = await Promise.all([
+            const [metrics, usageMetrics, employeeData, documentData] = await Promise.all([
                 getAdminAnalytics(),
+                getAdminAIUsage(),
                 getAdminEmployees(),
                 getAdminDocuments(),
             ]);
             setAnalytics(metrics);
+            setAiUsage(usageMetrics);
             setEmployees(employeeData.employees ?? []);
             setDocuments(documentData.documents ?? []);
         } catch (err) {
@@ -143,6 +147,9 @@ export default function AdminPage() {
     ];
     const chatActivity = analytics?.usage_by_day ?? [];
     const maxDailySessions = Math.max(1, ...chatActivity.map((item) => item.sessions));
+    const aiDailyActivity = aiUsage?.daily_usage ?? [];
+    const maxAIRequests = Math.max(1, ...aiDailyActivity.map((item) => item.requests));
+    const aiTotals = aiUsage?.totals;
 
     return (
         <main className="min-h-full bg-slate-50 p-5 md:p-8">
@@ -278,6 +285,34 @@ export default function AdminPage() {
                                 <p className="mt-2 text-xs text-slate-400">Counts persisted chat sessions by created_at. This is not a token or cost estimate.</p>
                             </div>
                         )}
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                        <div className="flex items-start justify-between gap-3">
+                            <div><h2 className="text-lg font-semibold text-slate-950">AI request telemetry</h2><p className="mt-1 text-sm text-slate-500">Recorded non-streaming chat requests · last 30 days</p></div>
+                            <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">Persisted events</span>
+                        </div>
+                        <div className="mt-5 grid grid-cols-2 gap-3">
+                            <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Requests recorded</p><p className="mt-1 text-xl font-bold text-slate-950">{number(aiTotals?.requests ?? 0)}</p></div>
+                            <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Average response time</p><p className="mt-1 text-xl font-bold text-slate-950">{aiTotals?.average_latency_ms == null ? "—" : `${number(Math.round(aiTotals.average_latency_ms))} ms`}</p></div>
+                            <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Successful / failed</p><p className="mt-1 text-xl font-bold text-slate-950">{number(aiTotals?.success ?? 0)} / {number(aiTotals?.failure ?? 0)}</p></div>
+                            <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Tokens recorded</p><p className="mt-1 text-xl font-bold text-slate-950">{aiTotals?.total_tokens == null ? "Not reported" : number(aiTotals.total_tokens)}</p></div>
+                        </div>
+                        {aiDailyActivity.length === 0 ? (
+                            <p className="mt-5 rounded-xl bg-slate-50 p-5 text-sm text-slate-400">No AI request telemetry has been recorded yet. Apply the telemetry database migration and make chat requests to populate this chart.</p>
+                        ) : (
+                            <div className="mt-5">
+                                <div className="flex h-32 items-end gap-1 border-b border-slate-100 pb-2">
+                                    {aiDailyActivity.map((item) => (
+                                        <div key={item.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                                            <div className="flex h-[82%] w-full items-end"><div title={`${item.date}: ${item.requests} requests`} className="w-full rounded-t-sm bg-indigo-500" style={{ height: `${item.requests / maxAIRequests * 100}%`, minHeight: item.requests ? "3px" : "0" }} /></div>
+                                        </div>
+                                    ))}
+                                </div>
+                                <div className="mt-2 flex justify-between text-xs text-slate-400"><span>{aiDailyActivity[0]?.date}</span><span>{aiDailyActivity[aiDailyActivity.length - 1]?.date}</span></div>
+                            </div>
+                        )}
+                        <p className="mt-3 text-xs text-slate-400">Token totals appear only when the provider returns usage metadata. No prompts, answers, or document text are stored in telemetry.</p>
                     </div>
 
                     <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
