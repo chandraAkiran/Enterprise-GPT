@@ -369,6 +369,13 @@ export default function AdminPage() {
                     Enterprise GPT Administration
                 </p>
 
+                <button
+                    onClick={() => router.push("/admin/employees")}
+                    className="mt-4 rounded-lg border px-4 py-2 text-sm font-medium hover:bg-gray-50"
+                >
+                    Manage Employees
+                </button>
+
             </div>
 
 
