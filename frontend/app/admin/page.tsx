@@ -72,17 +72,21 @@ export default function AdminPage() {
             setEmail(user.email ?? "");
 
             // All organization-wide data is fetched through admin-protected backend APIs.
-            const [metrics, usageMetrics, feedbackMetrics, employeeData, documentData] = await Promise.all([
+            const [metrics, usageMetrics, employeeData, documentData] = await Promise.all([
                 getAdminAnalytics(),
                 getAdminAIUsage(),
-                getAdminAnswerFeedback(),
                 getAdminEmployees(),
                 getAdminDocuments(),
             ]);
             setAnalytics(metrics);
             setAiUsage(usageMetrics);
-            setAnswerFeedback(feedbackMetrics);
-            setAnswerFeedbackError("");
+            try {
+                setAnswerFeedback(await getAdminAnswerFeedback());
+                setAnswerFeedbackError("");
+            } catch (feedbackErr) {
+                setAnswerFeedback(null);
+                setAnswerFeedbackError(feedbackErr instanceof Error ? feedbackErr.message : "Answer feedback analytics are unavailable.");
+            }
             setEmployees(employeeData.employees ?? []);
             setDocuments(documentData.documents ?? []);
             try { setEmployeeActivityError(""); setEmployeeActivity(await getAdminEmployeeActivity()); } catch (activityErr) { setEmployeeActivity(null); setEmployeeActivityError(activityErr instanceof Error ? activityErr.message : "Employee activity is unavailable."); }
