@@ -918,9 +918,10 @@ export interface AdminAuditLog {
     created_at: string;
 }
 
-export async function getAdminAuditLogs(): Promise<{ audit_logs: AdminAuditLog[] }> {
+export async function getAdminAuditLogs(offset = 0, limit = 25): Promise<{ audit_logs: AdminAuditLog[]; offset: number; limit: number; has_more: boolean }> {
     const headers = await getAuthHeaders();
-    const response = await fetch(`${API_URL}/admin/audit-logs`, { headers });
+    const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+    const response = await fetch(`${API_URL}/admin/audit-logs?${params.toString()}`, { headers });
     if (!response.ok) {
         const error = await response.json().catch(() => null);
         throw new Error(error?.detail || "Failed to load audit logs");
