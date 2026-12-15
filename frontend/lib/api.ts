@@ -96,7 +96,8 @@ export async function sendQuestion(
 // =====================================================
 
 export async function uploadDocument(
-    file: File
+    file: File,
+    department: string = "General"
 ) {
 
     const headers =
@@ -118,7 +119,10 @@ export async function uploadDocument(
 
                 headers,
 
-                body: formData
+                body: (() => {
+                    formData.append("department", department);
+                    return formData;
+                })()
             }
         );
 
