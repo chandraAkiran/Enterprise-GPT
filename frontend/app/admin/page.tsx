@@ -9,10 +9,11 @@ import {
     getAdminAnalytics,
     getAdminAIUsage,
     getAdminAuditLogs,
+    getAdminEmployeeActivity,
     getAdminDocuments,
     getAdminEmployees,
 } from "../../lib/api";
-import type { AdminAuditLog, AIUsageAnalytics, DepartmentAnalytics, EmployeeProfile } from "../../lib/api";
+import type { AdminAuditLog, AIUsageAnalytics, DepartmentAnalytics, EmployeeActivityAnalytics, EmployeeProfile } from "../../lib/api";
 
 interface AdminDocument {
     id: string;
@@ -32,6 +33,8 @@ export default function AdminPage() {
     const router = useRouter();
     const [analytics, setAnalytics] = useState<DepartmentAnalytics | null>(null);
     const [aiUsage, setAiUsage] = useState<AIUsageAnalytics | null>(null);
+    const [employeeActivity, setEmployeeActivity] = useState<EmployeeActivityAnalytics | null>(null);
+    const [employeeActivityError, setEmployeeActivityError] = useState("");
     const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>([]);
     const [auditError, setAuditError] = useState("");
     const [auditPage, setAuditPage] = useState(0);
@@ -71,6 +74,7 @@ export default function AdminPage() {
             setAiUsage(usageMetrics);
             setEmployees(employeeData.employees ?? []);
             setDocuments(documentData.documents ?? []);
+            try { setEmployeeActivityError(""); setEmployeeActivity(await getAdminEmployeeActivity()); } catch (activityErr) { setEmployeeActivity(null); setEmployeeActivityError(activityErr instanceof Error ? activityErr.message : "Employee activity is unavailable."); }
 
             // Audit logging is an optional capability until its database migration is applied.
             // Its failure must not prevent the core administration dashboard from loading.
@@ -410,6 +414,20 @@ export default function AdminPage() {
                     </div>
                 </section>
 
+                <section className="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="border-b border-slate-100 p-6"><h2 className="text-lg font-semibold text-slate-950">Employee activity</h2><p className="mt-1 text-sm text-slate-500">Operational activity over the last 30 days; not an employee performance score.</p></div>
+                    {employeeActivityError ? <p role="status" className="p-6 text-sm text-amber-700">Employee activity unavailable: {employeeActivityError}</p> : employeeActivity ? <>
+                        <div className="grid grid-cols-2 gap-3 border-b border-slate-100 p-6 sm:grid-cols-4">
+                            <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Active employees</p><p className="mt-1 text-xl font-bold">{number(employeeActivity.totals.active_employees)}</p></div>
+                            <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">AI requests</p><p className="mt-1 text-xl font-bold">{number(employeeActivity.totals.ai_requests)}</p></div>
+                            <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Chat sessions</p><p className="mt-1 text-xl font-bold">{number(employeeActivity.totals.chat_sessions)}</p></div>
+                            <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Document uploads</p><p className="mt-1 text-xl font-bold">{number(employeeActivity.totals.document_uploads)}</p></div>
+                        </div>
+                        <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-6 py-3">Employee</th><th className="px-6 py-3">Department</th><th className="px-6 py-3">AI requests</th><th className="px-6 py-3">Success / failed</th><th className="px-6 py-3">Sessions</th><th className="px-6 py-3">Uploads</th><th className="px-6 py-3">Tokens recorded</th><th className="px-6 py-3">Last activity</th></tr></thead>
+                            <tbody className="divide-y divide-slate-100">{employeeActivity.employees.map((employee) => <tr key={employee.user_id}><td className="px-6 py-4"><p className="font-medium">{employee.name}</p><p className="text-xs text-slate-500">{employee.email || employee.role}</p></td><td className="px-6 py-4">{employee.department}</td><td className="px-6 py-4">{number(employee.ai_requests)}</td><td className="px-6 py-4">{number(employee.successful_requests)} / {number(employee.failed_requests)}</td><td className="px-6 py-4">{number(employee.chat_sessions)}</td><td className="px-6 py-4">{number(employee.document_uploads)}</td><td className="px-6 py-4">{employee.tokens_recorded ? number(employee.tokens_recorded) : "—"}</td><td className="px-6 py-4">{employee.last_activity_at ? date(employee.last_activity_at) : "No activity"}</td></tr>)}</tbody></table></div>
+                        <p className="border-t border-slate-100 px-6 py-3 text-xs text-slate-400">Token totals include only provider-reported usage. Activity counts are not a measure of productivity.</p>
+                    </> : <p className="p-6 text-sm text-slate-500">Loading employee activity…</p>}
+                </section>
                 <section className="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div className="border-b border-slate-100 p-6">
                         <h2 className="text-lg font-semibold text-slate-950">Admin audit trail</h2>
