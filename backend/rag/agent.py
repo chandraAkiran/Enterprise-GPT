@@ -285,8 +285,7 @@ def stream_agent(
             user_id=user_id,
             provider=provider,
             department=department,
-        
-
+        )
 
         # ---------------------------------------------
         # Retrieve source metadata
