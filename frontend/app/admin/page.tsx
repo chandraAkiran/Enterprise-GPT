@@ -167,7 +167,7 @@ export default function AdminPage() {
         const csvCell = (value: string | number | null | undefined) => {
             let text = value == null ? "" : String(value);
             // Prevent spreadsheet formula injection in employee-controlled text fields.
-            if (/^[\\s]*[=+\\-@]/.test(text)) text = `'${text}`;
+            if (/^[\s]*[=+\-@]/.test(text)) text = `'${text}`;
             return `"${text.replace(/"/g, '""')}"`;
         };
         const rows = filteredEmployeeActivity.map((employee) => [
@@ -176,8 +176,8 @@ export default function AdminPage() {
             employee.chat_sessions, employee.document_uploads, employee.tokens_recorded,
             employee.last_activity_at,
         ]);
-        const csv = [columns, ...rows].map((row) => row.map(csvCell).join(",")).join("\\r\\n");
-        const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
+        const csv = [columns, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+        const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
