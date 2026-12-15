@@ -518,7 +518,8 @@ def chat_stream(
 
     def generate():
         started_at = time.perf_counter()
-        status = "failure"
+        had_error = False
+        completed = False
 
         try:
             response_stream = stream_question(
@@ -528,16 +529,12 @@ def chat_stream(
 
             for event in response_stream:
                 if isinstance(event, dict) and event.get("type") == "error":
-                    status = "failure"
+                    had_error = True
 
                 json_event = json.dumps(event, ensure_ascii=False)
                 yield json_event + "\n"
 
-            else:
-                # The RAG generator can emit an error event and return normally.
-                # Only mark success when no such event was observed.
-                if status != "failure":
-                    status = "success"
+            completed = True
 
         except Exception as error:
             print("Streaming error:", str(error))
@@ -554,9 +551,9 @@ def chat_stream(
                 provider="gemini",
                 model="configured",
                 latency_ms=int((time.perf_counter() - started_at) * 1000),
-                status=status,
+                status="success" if completed and not had_error else "failure",
                 usage=None,
-                error_category="StreamingError" if status == "failure" else None,
+                error_category="StreamingError" if not completed or had_error else None,
             )
 
 
@@ -765,7 +762,8 @@ def agent_chat_stream(
 
     def generate():
         started_at = time.perf_counter()
-        status = "failure"
+        had_error = False
+        completed = False
 
         try:
             response_stream = stream_agent(
@@ -777,14 +775,12 @@ def agent_chat_stream(
 
             for event in response_stream:
                 if isinstance(event, dict) and event.get("type") == "error":
-                    status = "failure"
+                    had_error = True
 
                 json_event = json.dumps(event, ensure_ascii=False)
                 yield json_event + "\n"
 
-            else:
-                if status != "failure":
-                    status = "success"
+            completed = True
 
         except Exception as error:
             print("Agent streaming endpoint error:", str(error))
@@ -801,9 +797,9 @@ def agent_chat_stream(
                 provider=provider,
                 model="configured",
                 latency_ms=int((time.perf_counter() - started_at) * 1000),
-                status=status,
+                status="success" if completed and not had_error else "failure",
                 usage=None,
-                error_category="StreamingError" if status == "failure" else None,
+                error_category="StreamingError" if not completed or had_error else None,
             )
 
 
