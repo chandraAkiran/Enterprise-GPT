@@ -897,6 +897,25 @@ export async function getAdminAnalytics(): Promise<DepartmentAnalytics> {
 }
 
 
+export interface AnswerFeedbackAnalytics {
+    period_days: number;
+    start_date: string;
+    end_date: string;
+    totals: { helpful: number; not_helpful: number; no_feedback: number; responses: number; rated_responses: number; positive_rate: number | null };
+    daily_feedback: Array<{ date: string; helpful: number; not_helpful: number }>;
+    departments: Array<{ department: string; helpful: number; not_helpful: number; no_feedback: number; responses: number }>;
+}
+
+export async function getAdminAnswerFeedback(): Promise<AnswerFeedbackAnalytics> {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/admin/answer-feedback`, { headers });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load answer feedback analytics");
+    }
+    return response.json();
+}
+
 export interface AIUsageAnalytics {
     totals: {
         requests: number;
