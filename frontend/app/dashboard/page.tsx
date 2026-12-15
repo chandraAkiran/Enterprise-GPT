@@ -41,7 +41,7 @@ export default function DashboardPage() {
         <main className="max-w-7xl p-8">
             <h1 className="text-3xl font-bold">Usage & Knowledge Dashboard</h1>
             <p className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">{error}</p>
-            <p className="mt-3 text-sm text-gray-500">Organization-wide department analytics are available to administrators. Sign in with an admin account to view these metrics.</p>
+            <p className="mt-3 text-sm text-gray-500">Analytics are available to signed-in employees. If this persists, check the API connection and database migration.</p>
         </main>
     );
 
@@ -58,8 +58,9 @@ export default function DashboardPage() {
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
                     <p className="text-sm font-semibold uppercase tracking-wider text-indigo-600">Enterprise GPT / Insights</p>
-                    <h1 className="mt-2 text-3xl font-bold tracking-tight text-gray-950">Enterprise Analytics</h1>
+                    <h1 className="mt-2 text-3xl font-bold tracking-tight text-gray-950">Usage &amp; Quality Dashboard</h1>
                     <p className="mt-2 text-gray-500">Monitor document coverage, indexing health, and employee knowledge activity.</p>
+                    <p className="mt-2 max-w-3xl text-xs text-amber-700">Response time, no-answer rate, and user feedback are not yet instrumented by the backend; this dashboard shows verified document and chat-volume metrics only.</p>
                 </div>
                 <span className="w-fit rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-600">Live database metrics</span>
             </div>
@@ -86,7 +87,7 @@ export default function DashboardPage() {
                     <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                         <div>
                             <h2 className="text-lg font-semibold text-gray-950">Department breakdown</h2>
-                            <p className="mt-1 text-sm text-gray-500">Documents, indexed pages and chunks by department.</p>
+                            <p className="mt-1 text-sm text-gray-500">Department is a document classification filter, not an employee access restriction.</p>
                         </div>
                         <select value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)} className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
                             <option>All departments</option>
