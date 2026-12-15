@@ -45,6 +45,7 @@ Give clear, professional, and concise answers.
 def create_user_agent(
     user_id: str,
     provider: str = "gemini",
+    department: str = "All Departments",
 ):
 
     # ---------------------------------------------
@@ -53,7 +54,8 @@ def create_user_agent(
 
     document_search_tool = (
         create_document_search_tool(
-            user_id=user_id
+            user_id=user_id,
+            department=department,
         )
     )
 
@@ -204,6 +206,7 @@ def ask_agent(
     question: str,
     user_id: str,
     provider: str = "gemini",
+    department: str = "All Departments",
 ):
 
     # ---------------------------------------------
@@ -214,6 +217,7 @@ def ask_agent(
     user_agent = create_user_agent(
         user_id=user_id,
         provider=provider,
+        department=department,
     )
 
     # ---------------------------------------------
@@ -267,6 +271,7 @@ def stream_agent(
     question: str,
     user_id: str,
     provider: str = "gemini",
+    department: str = "All Departments",
 ):
 
     try:
@@ -279,6 +284,7 @@ def stream_agent(
         user_agent = create_user_agent(
             user_id=user_id,
             provider=provider,
+            department=department,
         )
 
 
@@ -289,6 +295,7 @@ def stream_agent(
         retrieval = retrieve_context(
             question=question,
             user_id=user_id,
+            department=department,
         )
 
         sources = retrieval.get(
