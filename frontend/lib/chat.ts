@@ -183,6 +183,42 @@ export async function updateChatMessageFeedback(
     return data;
 }
 
+
+export async function deleteChatSession(sessionId: string) {
+    const supabase = createClient();
+
+    const {
+        data: { user }
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+        throw new Error("You are not logged in.");
+    }
+
+    // Delete only this user's messages for this session, then the session itself.
+    const { error: messagesError } = await supabase
+        .from("chat_messages")
+        .delete()
+        .eq("session_id", sessionId)
+        .eq("user_id", user.id);
+
+    if (messagesError) {
+        throw new Error(messagesError.message);
+    }
+
+    const { error: sessionError } = await supabase
+        .from("chat_sessions")
+        .delete()
+        .eq("id", sessionId)
+        .eq("user_id", user.id);
+
+    if (sessionError) {
+        throw new Error(sessionError.message);
+    }
+
+    return { success: true };
+}
+
 // =====================================================
 // GET CHAT SESSIONS
 // =====================================================
