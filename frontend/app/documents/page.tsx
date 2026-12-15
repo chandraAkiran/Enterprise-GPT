@@ -53,9 +53,32 @@ export default function DocumentsPage() {
     ["Processing", documents.filter(d => d.status === "processing").length],
   ];
 
+  const MAX_FILE_SIZE = 20 * 1024 * 1024;
+
+  function validateFile(candidate: File): string {
+    if (!candidate.name.toLowerCase().endsWith(".pdf") || (candidate.type && candidate.type !== "application/pdf")) {
+      return "Please choose a PDF file.";
+    }
+    if (candidate.size === 0) return "The selected PDF is empty.";
+    if (candidate.size > MAX_FILE_SIZE) return "The PDF is larger than 20 MB. Choose a smaller file.";
+    return "";
+  }
+
+  function chooseFile(candidate?: File) {
+    if (!candidate) return;
+    const message = validateFile(candidate);
+    setError(message);
+    setNotice("");
+    setFile(message ? null : candidate);
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!file || !name.trim()) { setError("Choose a PDF and enter a document name."); return; }
+    if (!file || !name.trim()) { setError("Choose a valid PDF and enter a document name."); return; }
+    const validationMessage = validateFile(file);
+    if (validationMessage) { setError(validationMessage); return; }
+    if (name.trim().length > 160) { setError("Document name must be 160 characters or fewer."); return; }
+    if (description.length > 1000) { setError("Description must be 1,000 characters or fewer."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
       const result = await uploadDocument(file, department, {
