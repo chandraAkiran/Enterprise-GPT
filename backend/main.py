@@ -8,6 +8,7 @@ from fastapi import (
     File,
     Depends,
     HTTPException,
+    Form,
 )
 
 from fastapi.middleware.cors import (
@@ -174,7 +175,12 @@ def health_check():
 @app.post("/upload")
 async def upload_document(
     file: UploadFile = File(...),
-    department: str = "General",
+    department: str = Form("General"),
+    document_name: str = Form(""),
+    document_type: str = Form("Other"),
+    access_level: str = Form("Company"),
+    effective_date: str = Form(""),
+    description: str = Form(""),
     user=Depends(get_current_user),
 ):
     if not file.filename:
@@ -221,8 +227,13 @@ async def upload_document(
             "id": document_id,
             "user_id": user_id,
             "file_name": file.filename,
+            "document_name": (document_name or file.filename).strip(),
             "file_path": storage_path,
             "department": normalized_department,
+            "document_type": document_type,
+            "access_level": access_level,
+            "effective_date": effective_date or None,
+            "description": description or None,
             "status": "processing",
         }).execute()
         db_created = True
