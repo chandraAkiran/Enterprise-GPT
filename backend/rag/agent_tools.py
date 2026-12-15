@@ -11,6 +11,7 @@ from rag.langchain_chain import (
 
 def create_document_search_tool(
     user_id: str,
+    department: str = None,
 ):
 
     @tool
@@ -18,8 +19,7 @@ def create_document_search_tool(
         question: str,
     ) -> str:
         """
-        Search the authenticated user's uploaded
-        enterprise documents.
+        Search enterprise documents assigned to the authenticated user's department.
 
         Use this tool for questions about company
         policies, reports, manuals, procedures,
@@ -29,6 +29,7 @@ def create_document_search_tool(
         retrieval = retrieve_context(
             question=question,
             user_id=user_id,
+            department=department,
         )
 
         if not retrieval[
