@@ -170,6 +170,117 @@ def health_check():
 
 
 # =====================================================
+# EMPLOYEE PROFILE AND ADMIN ROLE MANAGEMENT
+# =====================================================
+
+class ProfileUpdate(BaseModel):
+    name: str | None = None
+    department: str | None = None
+    job_title: str | None = None
+
+
+class RoleUpdate(BaseModel):
+    role: str
+
+
+@app.get("/profile")
+def get_profile(user=Depends(get_current_user)):
+    try:
+        result = (
+            supabase.table("profiles")
+            .select("id, email, role, name, department, job_title, created_at")
+            .eq("id", str(user.id))
+            .single()
+            .execute()
+        )
+        return {"profile": result.data}
+    except Exception as error:
+        print("Get profile error:", str(error))
+        raise HTTPException(status_code=404, detail="Profile not found")
+
+
+@app.patch("/profile")
+def update_profile(
+    request: ProfileUpdate,
+    user=Depends(get_current_user),
+):
+    updates = request.model_dump(exclude_unset=True)
+    for field, value in updates.items():
+        if value is not None and len(value.strip()) > 120:
+            raise HTTPException(
+                status_code=400,
+                detail=f"{field.replace('_', ' ').title()} must be 120 characters or fewer",
+            )
+        if value is not None:
+            updates[field] = value.strip() or None
+
+    if not updates:
+        raise HTTPException(status_code=400, detail="No profile fields supplied")
+
+    try:
+        result = (
+            supabase.table("profiles")
+            .update(updates)
+            .eq("id", str(user.id))
+            .execute()
+        )
+        if not result.data:
+            raise HTTPException(status_code=404, detail="Profile not found")
+        return {"profile": result.data[0]}
+    except HTTPException:
+        raise
+    except Exception as error:
+        print("Update profile error:", str(error))
+        raise HTTPException(status_code=500, detail="Failed to update profile")
+
+
+@app.get("/admin/employees")
+def admin_get_employees(admin=Depends(get_current_admin)):
+    try:
+        result = (
+            supabase.table("profiles")
+            .select("id, email, role, name, department, job_title, created_at")
+            .order("created_at", desc=True)
+            .execute()
+        )
+        return {"employees": result.data or []}
+    except Exception as error:
+        print("Admin employee list error:", str(error))
+        raise HTTPException(status_code=500, detail="Failed to load employees")
+
+
+@app.patch("/admin/employees/{employee_id}/role")
+def admin_update_employee_role(
+    employee_id: str,
+    request: RoleUpdate,
+    admin=Depends(get_current_admin),
+):
+    new_role = request.role.strip().lower()
+    if new_role not in {"user", "admin"}:
+        raise HTTPException(status_code=400, detail="Role must be 'user' or 'admin'")
+
+    if employee_id == str(admin.id) and new_role != "admin":
+        raise HTTPException(status_code=400, detail="You cannot remove your own admin role")
+
+    try:
+        result = (
+            supabase.table("profiles")
+            .update({"role": new_role})
+            .eq("id", employee_id)
+            .execute()
+        )
+        if not result.data:
+            raise HTTPException(status_code=404, detail="Employee not found")
+        return {"employee": result.data[0]}
+    except HTTPException:
+        raise
+    except Exception as error:
+        print("Admin role update error:", str(error))
+        raise HTTPException(status_code=500, detail="Failed to update employee role")
+
+
+
+# =====================================================
 # UPLOAD DOCUMENT
 # =====================================================
 
