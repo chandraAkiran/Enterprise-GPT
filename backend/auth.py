@@ -110,3 +110,45 @@ def get_current_admin(
         )
 
     return user
+
+
+
+# ---------------------------------------------------------
+# Resolve the authenticated user's department access scope
+# ---------------------------------------------------------
+def get_user_access_scope(user):
+    """
+    Return the user's role and department from profiles.
+    Admins have organization-wide access; employees are
+    restricted to their assigned department.
+    """
+    try:
+        response = (
+            supabase
+            .table("profiles")
+            .select("role, department")
+            .eq("id", user.id)
+            .single()
+            .execute()
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=403,
+            detail="Unable to verify department access. Ask an administrator to check your profile.",
+        )
+
+    profile = response.data or {}
+    role = profile.get("role") or "user"
+    department = (profile.get("department") or "").strip()
+
+    if role != "admin" and not department:
+        raise HTTPException(
+            status_code=403,
+            detail="Your account has no department assigned. Ask an administrator to assign your department.",
+        )
+
+    return {
+        "role": role,
+        "department": department or None,
+        "is_admin": role == "admin",
+    }
