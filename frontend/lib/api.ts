@@ -97,7 +97,8 @@ export async function sendQuestion(
 
 export async function uploadDocument(
     file: File,
-    department: string = "General"
+    department: string = "General",
+    metadata: Record<string, unknown> = {}
 ) {
 
     const headers =
@@ -112,6 +113,9 @@ export async function uploadDocument(
     );
 
     formData.append("department", department);
+    Object.entries(metadata).forEach(([key, value]) => {
+        if (value !== null && value !== undefined && value !== "") formData.append(key, String(value));
+    });
 
     const response =
         await fetch(
