@@ -16,7 +16,7 @@ const suggestions = [
 ];
 
 function renderInlineMarkdown(text: string) {
-  const parts = text.split(/(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return parts.map((part, index) => {
     if (part.startsWith("**") && part.endsWith("**")) {
       return <strong key={index} className="font-semibold text-slate-900">{part.slice(2, -2)}</strong>;
@@ -29,24 +29,24 @@ function renderInlineMarkdown(text: string) {
 }
 
 function MarkdownMessage({ content }: { content: string }) {
-  const lines = content.replace(/\\r/g, "").split("\\n");
+  const lines = content.replace(/\r/g, "").split("\n");
   return (
     <div className="space-y-2 text-sm leading-7 text-slate-700">
       {lines.map((rawLine, index) => {
         const line = rawLine.trim();
         if (!line) return <div key={index} className="h-1" />;
-        if (/^#{1,6}\\s+/.test(line)) {
-          const heading = line.replace(/^#{1,6}\\s+/, "").replace(/\\s+#+$/, "");
+        if (/^#{1,6}\s+/.test(line)) {
+          const heading = line.replace(/^#{1,6}\s+/, "").replace(/\s+#+$/, "");
           return <h3 key={index} className="pt-2 text-base font-semibold text-slate-900">{renderInlineMarkdown(heading)}</h3>;
         }
-        if (/^[-*+]\\s+/.test(line)) {
-          return <div key={index} className="flex gap-2 pl-1"><span className="text-slate-400">•</span><span>{renderInlineMarkdown(line.replace(/^[-*+]\\s+/, ""))}</span></div>;
+        if (/^[-*+]\s+/.test(line)) {
+          return <div key={index} className="flex gap-2 pl-1"><span className="text-slate-400">•</span><span>{renderInlineMarkdown(line.replace(/^[-*+]\s+/, ""))}</span></div>;
         }
-        if (/^\\d+[.)]\\s+/.test(line)) {
-          const match = line.match(/^(\\d+[.)])\\s+(.*)$/);
+        if (/^\d+[.)]\s+/.test(line)) {
+          const match = line.match(/^(\d+[.)])\s+(.*)$/);
           return <div key={index} className="flex gap-2 pl-1"><span className="font-medium text-slate-500">{match?.[1]}</span><span>{renderInlineMarkdown(match?.[2] ?? line)}</span></div>;
         }
-        if (/^---+$/.test(line) || /^\\*\\*\\*+$/.test(line)) {
+        if (/^---+$/.test(line) || /^\*\*\*+$/.test(line)) {
           return <hr key={index} className="my-3 border-slate-200" />;
         }
         return <p key={index}>{renderInlineMarkdown(line)}</p>;
