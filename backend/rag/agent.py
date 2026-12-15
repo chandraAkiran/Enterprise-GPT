@@ -258,8 +258,10 @@ def ask_agent(
         final_message.content
     )
 
+    usage = getattr(final_message, "usage_metadata", None)
     return {
-        "answer": answer
+        "answer": answer,
+        "usage": usage if isinstance(usage, dict) else None,
     }
 
 
