@@ -130,6 +130,25 @@ def telemetry_model(provider: str) -> str:
     return "gpt-5.4-mini" if provider == "openai" else GEMINI_MODEL
 
 
+
+def fetch_all_rows(query, page_size: int = 1000):
+    """Fetch every row from a Supabase query in bounded pages.
+
+    Supabase/PostgREST applies a default row limit, so analytics must paginate
+    to avoid silently undercounting larger enterprises.
+    """
+    rows = []
+    offset = 0
+    while True:
+        result = query.range(offset, offset + page_size - 1).execute()
+        page = result.data or []
+        rows.extend(page)
+        if len(page) < page_size:
+            break
+        offset += page_size
+    return rows
+
+
 def validate_provider(
     provider: str,
 ):
@@ -1162,19 +1181,15 @@ def admin_department_analytics(
 ):
     """Aggregate enterprise-wide document and chat usage metrics."""
     try:
-        documents_result = (
+        documents = fetch_all_rows(
             supabase.table("documents")
             .select("id, department, status, page_count, chunk_count, created_at")
-            .execute()
         )
-        documents = documents_result.data or []
 
-        sessions_result = (
+        sessions = fetch_all_rows(
             supabase.table("chat_sessions")
             .select("id, created_at, user_id")
-            .execute()
         )
-        sessions = sessions_result.data or []
         messages_result = (
             supabase.table("chat_messages")
             .select("id", count="exact")
@@ -1282,15 +1297,12 @@ def admin_ai_usage(user=Depends(get_current_admin)):
         from datetime import datetime, timedelta, timezone
 
         since = datetime.now(timezone.utc) - timedelta(days=29)
-        result = (
+        events = fetch_all_rows(
             supabase.table("ai_usage_events")
             .select("created_at, route, provider, status, latency_ms, input_tokens, output_tokens, total_tokens")
             .gte("created_at", since.isoformat())
             .order("created_at", desc=True)
-            .limit(10000)
-            .execute()
         )
-        events = result.data or []
         daily = {}
         provider_counts = {}
         route_counts = {}
