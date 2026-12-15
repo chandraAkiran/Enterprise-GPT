@@ -34,6 +34,9 @@ export default function AdminPage() {
     const [aiUsage, setAiUsage] = useState<AIUsageAnalytics | null>(null);
     const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>([]);
     const [auditError, setAuditError] = useState("");
+    const [auditPage, setAuditPage] = useState(0);
+    const [auditHasMore, setAuditHasMore] = useState(false);
+    const [auditLoading, setAuditLoading] = useState(false);
     const [employees, setEmployees] = useState<EmployeeProfile[]>([]);
     const [documents, setDocuments] = useState<AdminDocument[]>([]);
     const [email, setEmail] = useState("");
@@ -70,10 +73,13 @@ export default function AdminPage() {
             // Its failure must not prevent the core administration dashboard from loading.
             setAuditError("");
             try {
-                const auditData = await getAdminAuditLogs();
+                const auditData = await getAdminAuditLogs(0, 25);
                 setAuditLogs(auditData.audit_logs ?? []);
+                setAuditPage(0);
+                setAuditHasMore(auditData.has_more ?? false);
             } catch (auditErr) {
                 setAuditLogs([]);
+                setAuditHasMore(false);
                 setAuditError(auditErr instanceof Error ? auditErr.message : "Audit history is temporarily unavailable.");
             }
         } catch (err) {
@@ -84,6 +90,22 @@ export default function AdminPage() {
     }, [router]);
 
     useEffect(() => { void loadDashboard(); }, [loadDashboard]);
+
+    async function changeAuditPage(nextPage: number) {
+        if (nextPage < 0 || auditLoading) return;
+        setAuditLoading(true);
+        setAuditError("");
+        try {
+            const result = await getAdminAuditLogs(nextPage * 25, 25);
+            setAuditLogs(result.audit_logs ?? []);
+            setAuditPage(nextPage);
+            setAuditHasMore(result.has_more ?? false);
+        } catch (err) {
+            setAuditError(err instanceof Error ? err.message : "Unable to load this audit-log page.");
+        } finally {
+            setAuditLoading(false);
+        }
+    }
 
     const filteredDocuments = useMemo(() => {
         const query = search.trim().toLowerCase();
@@ -414,7 +436,13 @@ export default function AdminPage() {
                             </tbody>
                         </table>
                     </div>
-                    <div className="border-t border-slate-100 px-6 py-3 text-xs text-slate-400">Showing the latest {auditLogs.length} recorded governance events. Audit details exclude document contents.</div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-6 py-3">
+                        <p className="text-xs text-slate-400">Page {auditPage + 1} · {auditLogs.length} events shown · Audit details exclude document contents.</p>
+                        <div className="flex gap-2">
+                            <button type="button" disabled={auditPage === 0 || auditLoading} onClick={() => void changeAuditPage(auditPage - 1)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
+                            <button type="button" disabled={!auditHasMore || auditLoading} onClick={() => void changeAuditPage(auditPage + 1)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40">{auditLoading ? "Loading…" : "Next"}</button>
+                        </div>
+                    </div>
                 </section>
 
                 <section className="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
