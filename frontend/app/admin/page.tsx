@@ -312,6 +312,19 @@ export default function AdminPage() {
                                 <div className="mt-2 flex justify-between text-xs text-slate-400"><span>{aiDailyActivity[0]?.date}</span><span>{aiDailyActivity[aiDailyActivity.length - 1]?.date}</span></div>
                             </div>
                         )}
+                        {aiUsage?.routes?.length ? (
+                            <div className="mt-5 border-t border-slate-100 pt-4">
+                                <h3 className="text-sm font-semibold text-slate-800">Requests by endpoint</h3>
+                                <div className="mt-3 space-y-2">
+                                    {aiUsage.routes.map((item) => (
+                                        <div key={item.route} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                                            <code className="text-xs text-slate-600">{item.route}</code>
+                                            <span className="tabular-nums text-slate-700">{number(item.requests)} <span className="text-xs text-slate-400">({number(item.success)} success · {number(item.failure)} failed)</span></span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        ) : null}
                         <p className="mt-3 text-xs text-slate-400">Streaming requests contribute request counts and latency; token totals appear only when reliable provider usage metadata is available. No prompts, answers, or document text are stored in telemetry.</p>
                     </div>
 
