@@ -141,6 +141,8 @@ export default function AdminPage() {
         { label: "Employees", value: employees.filter((employee) => employee.role === "user").length, color: "bg-indigo-500" },
         { label: "Admins", value: employees.filter((employee) => employee.role === "admin").length, color: "bg-violet-500" },
     ];
+    const chatActivity = analytics?.usage_by_day ?? [];
+    const maxDailySessions = Math.max(1, ...chatActivity.map((item) => item.sessions));
 
     return (
         <main className="min-h-full bg-slate-50 p-5 md:p-8">
@@ -249,6 +251,30 @@ export default function AdminPage() {
                                         <div className="h-2.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-violet-500" style={{ width: `${item.documents / maxDepartmentDocuments * 100}%` }} /></div>
                                     </div>
                                 ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                        <div className="flex items-start justify-between gap-3">
+                            <div><h2 className="text-lg font-semibold text-slate-950">AI chat activity</h2><p className="mt-1 text-sm text-slate-500">Saved chat sessions per day · last 14 days</p></div>
+                            <span className="rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700">Session volume</span>
+                        </div>
+                        {chatActivity.length === 0 ? (
+                            <div className="mt-6 flex h-36 items-center justify-center rounded-xl bg-slate-50 text-sm text-slate-400">No chat activity history available.</div>
+                        ) : (
+                            <div className="mt-6">
+                                <div className="flex h-36 items-end gap-1.5 border-b border-slate-100 pb-2">
+                                    {chatActivity.map((item) => (
+                                        <div key={item.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                                            <span className="text-[10px] tabular-nums text-slate-500">{item.sessions || ""}</span>
+                                            <div className="flex h-[72%] w-full items-end"><div title={`${item.date}: ${item.sessions} sessions`} className="w-full rounded-t-sm bg-violet-500" style={{ height: `${item.sessions / maxDailySessions * 100}%`, minHeight: item.sessions ? "3px" : "0" }} /></div>
+                                            <span className="text-[9px] text-slate-400">{new Date(item.date + "T00:00:00").toLocaleDateString(undefined, { day: "numeric" })}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                                <div className="mt-3 flex justify-between text-xs text-slate-400"><span>{chatActivity[0]?.date}</span><span>{chatActivity[chatActivity.length - 1]?.date}</span></div>
+                                <p className="mt-2 text-xs text-slate-400">Counts persisted chat sessions by created_at. This is not a token or cost estimate.</p>
                             </div>
                         )}
                     </div>
