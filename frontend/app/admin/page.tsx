@@ -289,7 +289,7 @@ export default function AdminPage() {
 
                     <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                         <div className="flex items-start justify-between gap-3">
-                            <div><h2 className="text-lg font-semibold text-slate-950">AI request telemetry</h2><p className="mt-1 text-sm text-slate-500">Recorded non-streaming chat requests · last 30 days</p></div>
+                            <div><h2 className="text-lg font-semibold text-slate-950">AI request telemetry</h2><p className="mt-1 text-sm text-slate-500">Recorded streaming and non-streaming chat requests · last 30 days</p></div>
                             <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">Persisted events</span>
                         </div>
                         <div className="mt-5 grid grid-cols-2 gap-3">
@@ -312,7 +312,7 @@ export default function AdminPage() {
                                 <div className="mt-2 flex justify-between text-xs text-slate-400"><span>{aiDailyActivity[0]?.date}</span><span>{aiDailyActivity[aiDailyActivity.length - 1]?.date}</span></div>
                             </div>
                         )}
-                        <p className="mt-3 text-xs text-slate-400">Token totals appear only when the provider returns usage metadata. No prompts, answers, or document text are stored in telemetry.</p>
+                        <p className="mt-3 text-xs text-slate-400">Streaming requests contribute request counts and latency; token totals appear only when reliable provider usage metadata is available. No prompts, answers, or document text are stored in telemetry.</p>
                     </div>
 
                     <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
