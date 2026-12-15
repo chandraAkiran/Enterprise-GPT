@@ -125,6 +125,36 @@ export default function AdminPage() {
         });
     }, [employeeActivity, activitySearch, activityDepartment]);
 
+    function exportEmployeeActivityCsv() {
+        const columns = [
+            "Employee name", "Email", "Department", "Job title", "Role",
+            "AI requests", "Successful requests", "Failed requests", "Chat sessions",
+            "Document uploads", "Tokens recorded", "Last activity",
+        ];
+        const csvCell = (value: string | number | null | undefined) => {
+            let text = value == null ? "" : String(value);
+            // Prevent spreadsheet formula injection in employee-controlled text fields.
+            if (/^[\\s]*[=+\\-@]/.test(text)) text = `'${text}`;
+            return `"${text.replace(/"/g, '""')}"`;
+        };
+        const rows = filteredEmployeeActivity.map((employee) => [
+            employee.name, employee.email, employee.department, employee.job_title, employee.role,
+            employee.ai_requests, employee.successful_requests, employee.failed_requests,
+            employee.chat_sessions, employee.document_uploads, employee.tokens_recorded,
+            employee.last_activity_at,
+        ]);
+        const csv = [columns, ...rows].map((row) => row.map(csvCell).join(",")).join("\\r\\n");
+        const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `employee-activity-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    }
+
     const filteredDocuments = useMemo(() => {
         const query = search.trim().toLowerCase();
         if (!query) return documents.slice(0, 8);
@@ -426,7 +456,7 @@ export default function AdminPage() {
                 </section>
 
                 <section className="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div className="border-b border-slate-100 p-6"><h2 className="text-lg font-semibold text-slate-950">Employee activity</h2><p className="mt-1 text-sm text-slate-500">Operational activity over the last 30 days; not an employee performance score.</p></div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-6"><div><h2 className="text-lg font-semibold text-slate-950">Employee activity</h2><p className="mt-1 text-sm text-slate-500">Operational activity over the last 30 days; not an employee performance score.</p></div><button type="button" onClick={exportEmployeeActivityCsv} disabled={!employeeActivity || filteredEmployeeActivity.length === 0} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Export filtered CSV</button></div>
                     {employeeActivityError ? <p role="status" className="p-6 text-sm text-amber-700">Employee activity unavailable: {employeeActivityError}</p> : employeeActivity ? <>
                         <div className="grid grid-cols-2 gap-3 border-b border-slate-100 p-6 sm:grid-cols-4">
                             <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Active employees</p><p className="mt-1 text-xl font-bold">{number(employeeActivity.totals.active_employees)}</p></div>
