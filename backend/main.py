@@ -581,7 +581,8 @@ async def upload_document(
 
         # Keep the source PDF in private storage so indexing can be retried.
 
-        raise HTTPException(status_code=500, detail=str(error))
+        raise HTTPException(status_code=500, detail="Document upload or processing failed. Please try again later.",
+))
 
     finally:
         if file_path.exists():
@@ -663,7 +664,7 @@ def retry_document_processing(document_id: str, user=Depends(get_current_user)):
                     "error_category": type(error).__name__,
                 },
             )
-            raise HTTPException(status_code=500, detail=f"Document processing failed: {str(error)[:300]}")
+            raise HTTPException(status_code=500, detail="Document processing failed. Please check the document and try again.")
         finally:
             if file_path.exists():
                 file_path.unlink()
@@ -1125,6 +1126,7 @@ def get_documents(
         )
 
 
+
 # =====================================================
 # DELETE USER DOCUMENT
 # =====================================================
@@ -1134,77 +1136,49 @@ def delete_user_document(
     document_id: str,
     user=Depends(get_current_admin),
 ):
-
-    user_id = str(
-        user.id
-    )
-
-
     try:
-
         # ---------------------------------------------
-        # Find document belonging to current user
+        # Find document (any employee's document)
         # ---------------------------------------------
 
         result = (
             supabase
             .table("documents")
             .select("*")
-            .eq(
-                "id",
-                document_id
-            )
-            .eq(
-                "user_id",
-                user_id
-            )
+            .eq("id", document_id)
             .execute()
         )
 
-
-        documents = (
-            result.data or []
-        )
-
+        documents = result.data or []
 
         if not documents:
-
             raise HTTPException(
                 status_code=404,
                 detail="Document not found",
             )
 
-
         document = documents[0]
-
+        document_owner_id = str(document["user_id"])
 
         # ---------------------------------------------
-        # Delete vectors
+        # Delete vectors belonging to document owner
         # ---------------------------------------------
 
         delete_document(
-            user_id=user_id,
+            user_id=document_owner_id,
             document_id=document_id,
         )
-
 
         # ---------------------------------------------
         # Delete PDF from Supabase Storage
         # ---------------------------------------------
 
-        storage_path = document.get(
-            "file_path"
-        )
-
+        storage_path = document.get("file_path")
 
         if storage_path:
-
-            supabase.storage.from_(
-                "documents"
-            ).remove([
+            supabase.storage.from_("documents").remove([
                 storage_path
             ])
-
 
         # ---------------------------------------------
         # Delete database record
@@ -1214,36 +1188,37 @@ def delete_user_document(
             supabase
             .table("documents")
             .delete()
-            .eq(
-                "id",
-                document_id
-            )
-            .eq(
-                "user_id",
-                user_id
-            )
+            .eq("id", document_id)
             .execute()
         )
 
+        # ---------------------------------------------
+        # Record admin audit event
+        # ---------------------------------------------
 
-        return {
-            "message":
-                "Document deleted successfully"
-        }
-
-
-    except HTTPException:
-
-        raise
-
-
-    except Exception as error:
-
-        print(
-            "Delete document error:",
-            str(error),
+        record_admin_audit(
+            actor_id=str(user.id),
+            action="document_deleted",
+            target_type="document",
+            target_id=document_id,
+            details={
+                "document_name": (
+                    document.get("document_name")
+                    or document.get("file_name")
+                ),
+                "owner_id": document_owner_id,
+            },
         )
 
+        return {
+            "message": "Document deleted successfully"
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        print("Delete document error:", str(error))
 
         raise HTTPException(
             status_code=500,
