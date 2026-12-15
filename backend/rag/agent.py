@@ -207,6 +207,7 @@ def ask_agent(
     user_id: str,
     provider: str = "gemini",
     department: str = "All Departments",
+    conversation_history: list[dict] | None = None,
 ):
 
     # ---------------------------------------------
@@ -224,16 +225,9 @@ def ask_agent(
     # Run Agent
     # ---------------------------------------------
 
-    result = user_agent.invoke(
-        {
-            "messages": [
-                {
-                    "role": "user",
-                    "content": question,
-                }
-            ]
-        }
-    )
+    messages = list(conversation_history or [])
+    messages.append({"role": "user", "content": question})
+    result = user_agent.invoke({"messages": messages})
 
     # ---------------------------------------------
     # Extract final Agent answer
@@ -274,6 +268,7 @@ def stream_agent(
     user_id: str,
     provider: str = "gemini",
     department: str = "All Departments",
+    conversation_history: list[dict] | None = None,
 ):
 
     try:
@@ -310,15 +305,10 @@ def stream_agent(
         # Stream Agent response
         # ---------------------------------------------
 
+        messages = list(conversation_history or [])
+        messages.append({"role": "user", "content": question})
         response_stream = user_agent.stream(
-            {
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": question,
-                    }
-                ]
-            },
+            {"messages": messages},
             stream_mode="messages",
         )
 
