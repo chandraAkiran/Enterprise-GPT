@@ -1605,6 +1605,70 @@ def admin_ai_usage(user=Depends(get_current_admin)):
 # ADMIN - EMPLOYEE ACTIVITY ANALYTICS
 # =====================================================
 
+
+# =====================================================
+# ADMIN - AI ANSWER FEEDBACK ANALYTICS
+# =====================================================
+
+@app.get("/admin/answer-feedback")
+def admin_answer_feedback(user=Depends(get_current_admin)):
+    """Aggregate assistant answer feedback for the last 30 days."""
+    try:
+        from datetime import datetime, timedelta, timezone
+        today = datetime.now(timezone.utc).date()
+        since = datetime.now(timezone.utc) - timedelta(days=29)
+        messages = fetch_all_rows(
+            supabase.table("chat_messages")
+            .select("user_id, feedback, created_at")
+            .eq("role", "assistant")
+            .gte("created_at", since.isoformat())
+            .order("created_at", desc=True)
+        )
+        profiles = fetch_all_rows(supabase.table("profiles").select("id, department"))
+        departments_by_user = {
+            str(profile.get("id")): profile.get("department") or "Unassigned"
+            for profile in profiles
+        }
+        totals = {"helpful": 0, "not_helpful": 0, "no_feedback": 0, "responses": len(messages)}
+        daily, departments = {}, {}
+        for message in messages:
+            feedback = message.get("feedback")
+            if feedback not in ("helpful", "not_helpful"):
+                feedback = "no_feedback"
+            totals[feedback] += 1
+            department = departments_by_user.get(str(message.get("user_id")), "Unassigned")
+            bucket = departments.setdefault(department, {
+                "department": department, "helpful": 0, "not_helpful": 0,
+                "no_feedback": 0, "responses": 0
+            })
+            bucket[feedback] += 1
+            bucket["responses"] += 1
+            created_at = message.get("created_at")
+            if created_at:
+                try:
+                    day = datetime.fromisoformat(created_at.replace("Z", "+00:00")).date().isoformat()
+                    day_bucket = daily.setdefault(day, {"date": day, "helpful": 0, "not_helpful": 0})
+                    if feedback in ("helpful", "not_helpful"):
+                        day_bucket[feedback] += 1
+                except (TypeError, ValueError):
+                    pass
+        daily_feedback = []
+        for offset in range(29, -1, -1):
+            day = (today - timedelta(days=offset)).isoformat()
+            daily_feedback.append(daily.get(day, {"date": day, "helpful": 0, "not_helpful": 0}))
+        rated = totals["helpful"] + totals["not_helpful"]
+        return {
+            "period_days": 30, "start_date": since.date().isoformat(), "end_date": today.isoformat(),
+            "totals": {**totals, "rated_responses": rated,
+                       "positive_rate": round(totals["helpful"] / rated * 100, 1) if rated else None},
+            "daily_feedback": daily_feedback,
+            "departments": sorted(departments.values(), key=lambda item: item["responses"], reverse=True),
+        }
+    except Exception as error:
+        print("Admin answer feedback analytics error:", str(error))
+        raise HTTPException(status_code=500, detail="Failed to load answer feedback analytics")
+
+
 @app.get("/admin/employee-activity")
 def admin_employee_activity(
     start_date: str | None = None,
