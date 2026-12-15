@@ -79,6 +79,41 @@ export async function saveChatMessage(
 }
 
 
+
+export async function updateChatMessage(
+    sessionId: string,
+    messageId: string,
+    content: string
+) {
+    const supabase = createClient();
+
+    const {
+        data: { user }
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+        throw new Error("You are not logged in.");
+    }
+
+    const {
+        data,
+        error
+    } = await supabase
+        .from("chat_messages")
+        .update({ content })
+        .eq("id", messageId)
+        .eq("session_id", sessionId)
+        .eq("user_id", user.id)
+        .select()
+        .single();
+
+    if (error) {
+        throw new Error(error.message);
+    }
+
+    return data;
+}
+
 // =====================================================
 // GET CHAT SESSIONS
 // =====================================================
