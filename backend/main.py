@@ -1269,7 +1269,7 @@ def admin_ai_usage(user=Depends(get_current_admin)):
         since = datetime.now(timezone.utc) - timedelta(days=29)
         result = (
             supabase.table("ai_usage_events")
-            .select("created_at, provider, status, latency_ms, input_tokens, output_tokens, total_tokens")
+            .select("created_at, route, provider, status, latency_ms, input_tokens, output_tokens, total_tokens")
             .gte("created_at", since.isoformat())
             .order("created_at", desc=True)
             .limit(10000)
@@ -1278,6 +1278,7 @@ def admin_ai_usage(user=Depends(get_current_admin)):
         events = result.data or []
         daily = {}
         provider_counts = {}
+        route_counts = {}
         successful = 0
         failed = 0
         latency_values = []
@@ -1291,12 +1292,21 @@ def admin_ai_usage(user=Depends(get_current_admin)):
                 "provider": provider, "requests": 0, "success": 0, "failure": 0
             })
             bucket["requests"] += 1
+
+            route = event.get("route") or "unknown"
+            route_bucket = route_counts.setdefault(route, {
+                "route": route, "requests": 0, "success": 0, "failure": 0
+            })
+            route_bucket["requests"] += 1
+
             if event.get("status") == "success":
                 successful += 1
                 bucket["success"] += 1
+                route_bucket["success"] += 1
             else:
                 failed += 1
                 bucket["failure"] += 1
+                route_bucket["failure"] += 1
 
             if event.get("latency_ms") is not None:
                 latency_values.append(int(event["latency_ms"]))
@@ -1336,6 +1346,7 @@ def admin_ai_usage(user=Depends(get_current_admin)):
             },
             "daily_usage": daily_usage,
             "providers": sorted(provider_counts.values(), key=lambda item: item["requests"], reverse=True),
+            "routes": sorted(route_counts.values(), key=lambda item: item["requests"], reverse=True),
         }
     except Exception as error:
         print("Admin AI usage analytics error:", str(error))
