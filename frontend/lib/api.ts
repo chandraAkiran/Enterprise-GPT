@@ -894,6 +894,7 @@ export interface AIUsageAnalytics {
     };
     daily_usage: Array<{ date: string; requests: number }>;
     providers: Array<{ provider: string; requests: number; success: number; failure: number }>;
+    routes: Array<{ route: string; requests: number; success: number; failure: number }>;
 }
 
 export async function getAdminAIUsage(): Promise<AIUsageAnalytics> {
