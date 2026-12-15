@@ -248,6 +248,7 @@ export default function ChatPage() {
   }
 
   return (
+    <>
     <div id="chat-export-print" aria-hidden="true">
       <h1>{sessions.find(session => session.id === sessionId)?.title || "Enterprise GPT Conversation"}</h1>
       <p className="print-meta">Exported from Enterprise GPT · {new Date().toLocaleString()}</p>
@@ -376,5 +377,6 @@ export default function ChatPage() {
         </footer>
       </section>
     </main>
+    </>
   );
 }
