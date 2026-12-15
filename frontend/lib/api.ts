@@ -927,6 +927,8 @@ export interface EmployeeActivityRow {
 
 export interface EmployeeActivityAnalytics {
     period_days: number;
+    start_date: string;
+    end_date: string;
     employees: EmployeeActivityRow[];
     totals: {
         employees: number;
@@ -937,9 +939,13 @@ export interface EmployeeActivityAnalytics {
     };
 }
 
-export async function getAdminEmployeeActivity(): Promise<EmployeeActivityAnalytics> {
+export async function getAdminEmployeeActivity(filters: { startDate?: string; endDate?: string } = {}): Promise<EmployeeActivityAnalytics> {
     const headers = await getAuthHeaders();
-    const response = await fetch(`${API_URL}/admin/employee-activity`, { headers });
+    const params = new URLSearchParams();
+    if (filters.startDate) params.set("start_date", filters.startDate);
+    if (filters.endDate) params.set("end_date", filters.endDate);
+    const query = params.toString();
+    const response = await fetch(`${API_URL}/admin/employee-activity${query ? `?${query}` : ""}`, { headers });
     if (!response.ok) {
         const error = await response.json().catch(() => null);
         throw new Error(error?.detail || "Failed to load employee activity");
