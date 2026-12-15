@@ -1,6 +1,9 @@
 import os
 import uuid
 import json
+import time
+
+from telemetry import record_ai_usage
 
 from fastapi import (
     FastAPI,
@@ -445,12 +448,21 @@ def chat(
         # Ask RAG engine
         # ---------------------------------------------
 
+        started_at = time.perf_counter()
         result = ask_question(
             question=request.question,
             user_id=user_id,
         )
-
-
+        usage = result.get("usage") if isinstance(result, dict) else None
+        record_ai_usage(
+            user_id=user_id,
+            route="/chat",
+            provider="gemini",
+            model="configured",
+            latency_ms=int((time.perf_counter() - started_at) * 1000),
+            status="success",
+            usage=usage,
+        )
         return result
 
 
@@ -607,14 +619,22 @@ def agent_chat(
         # Ask Agent
         # ---------------------------------------------
 
+        started_at = time.perf_counter()
         result = ask_agent(
             question=request.question,
             user_id=user_id,
             provider=provider,
             department=request.department,
         )
-
-
+        record_ai_usage(
+            user_id=user_id,
+            route="/agent/chat",
+            provider=provider,
+            model="configured",
+            latency_ms=int((time.perf_counter() - started_at) * 1000),
+            status="success",
+            usage=result.get("usage") if isinstance(result, dict) else None,
+        )
         return result
 
 
@@ -629,11 +649,17 @@ def agent_chat(
             "Agent chat error:",
             str(error),
         )
-
-
-        error_message = str(
-            error
+        record_ai_usage(
+            user_id=user_id,
+            route="/agent/chat",
+            provider=provider,
+            model="configured",
+            latency_ms=None,
+            status="failure",
+            usage=None,
+            error_category=type(error).__name__,
         )
+        error_message = str(error)
 
 
         # ---------------------------------------------
