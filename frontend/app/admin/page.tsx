@@ -37,6 +37,9 @@ export default function AdminPage() {
     const [employeeActivityError, setEmployeeActivityError] = useState("");
     const [activitySearch, setActivitySearch] = useState("");
     const [activityDepartment, setActivityDepartment] = useState("");
+    const [activityStartDate, setActivityStartDate] = useState("");
+    const [activityEndDate, setActivityEndDate] = useState("");
+    const [activityLoading, setActivityLoading] = useState(false);
     const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>([]);
     const [auditError, setAuditError] = useState("");
     const [auditPage, setAuditPage] = useState(0);
@@ -113,6 +116,36 @@ export default function AdminPage() {
             setAuditError(err instanceof Error ? err.message : "Unable to load this audit-log page.");
         } finally {
             setAuditLoading(false);
+        }
+    }
+
+    async function applyEmployeeActivityDates() {
+        if (activityStartDate && activityEndDate && activityStartDate > activityEndDate) {
+            setEmployeeActivityError("Start date must be on or before end date.");
+            return;
+        }
+        setActivityLoading(true);
+        setEmployeeActivityError("");
+        try {
+            setEmployeeActivity(await getAdminEmployeeActivity({ startDate: activityStartDate, endDate: activityEndDate }));
+        } catch (activityErr) {
+            setEmployeeActivityError(activityErr instanceof Error ? activityErr.message : "Unable to load employee activity for this date range.");
+        } finally {
+            setActivityLoading(false);
+        }
+    }
+
+    async function resetEmployeeActivityDates() {
+        setActivityStartDate("");
+        setActivityEndDate("");
+        setActivityLoading(true);
+        setEmployeeActivityError("");
+        try {
+            setEmployeeActivity(await getAdminEmployeeActivity());
+        } catch (activityErr) {
+            setEmployeeActivityError(activityErr instanceof Error ? activityErr.message : "Unable to load the default activity period.");
+        } finally {
+            setActivityLoading(false);
         }
     }
 
@@ -456,7 +489,7 @@ export default function AdminPage() {
                 </section>
 
                 <section className="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-6"><div><h2 className="text-lg font-semibold text-slate-950">Employee activity</h2><p className="mt-1 text-sm text-slate-500">Operational activity over the last 30 days; not an employee performance score.</p></div><button type="button" onClick={exportEmployeeActivityCsv} disabled={!employeeActivity || filteredEmployeeActivity.length === 0} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Export filtered CSV</button></div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-6"><div><h2 className="text-lg font-semibold text-slate-950">Employee activity</h2><p className="mt-1 text-sm text-slate-500">Operational activity for the selected date range; not an employee performance score.</p></div><button type="button" onClick={exportEmployeeActivityCsv} disabled={!employeeActivity || filteredEmployeeActivity.length === 0} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Export filtered CSV</button></div>
                     {employeeActivityError ? <p role="status" className="p-6 text-sm text-amber-700">Employee activity unavailable: {employeeActivityError}</p> : employeeActivity ? <>
                         <div className="grid grid-cols-2 gap-3 border-b border-slate-100 p-6 sm:grid-cols-4">
                             <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Active employees</p><p className="mt-1 text-xl font-bold">{number(employeeActivity.totals.active_employees)}</p></div>
@@ -464,11 +497,17 @@ export default function AdminPage() {
                             <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Chat sessions</p><p className="mt-1 text-xl font-bold">{number(employeeActivity.totals.chat_sessions)}</p></div>
                             <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Document uploads</p><p className="mt-1 text-xl font-bold">{number(employeeActivity.totals.document_uploads)}</p></div>
                         </div>
+                        <div className="grid gap-3 border-b border-slate-100 p-6 sm:grid-cols-[1fr_1fr_auto_auto]">
+                            <label className="text-xs font-medium text-slate-600">From<input aria-label="Employee activity start date" type="date" value={activityStartDate} max={activityEndDate || undefined} onChange={(event) => setActivityStartDate(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label>
+                            <label className="text-xs font-medium text-slate-600">To<input aria-label="Employee activity end date" type="date" value={activityEndDate} min={activityStartDate || undefined} onChange={(event) => setActivityEndDate(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label>
+                            <button type="button" onClick={() => void applyEmployeeActivityDates()} disabled={activityLoading} className="self-end rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">{activityLoading ? "Applying…" : "Apply dates"}</button>
+                            <button type="button" onClick={() => void resetEmployeeActivityDates()} disabled={activityLoading} className="self-end rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Reset</button>
+                        </div>
                         <div className="grid gap-3 border-b border-slate-100 p-6 sm:grid-cols-[1fr_240px]">
                             <input aria-label="Search employee activity" type="search" value={activitySearch} onChange={(event) => setActivitySearch(event.target.value)} placeholder="Search name, email, title…" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                             <select aria-label="Filter employee activity by department" value={activityDepartment} onChange={(event) => setActivityDepartment(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="">All departments</option>{activityDepartments.map((department) => <option key={department} value={department}>{department}</option>)}</select>
                         </div>
-                        <p className="px-6 pt-3 text-xs text-slate-500">Showing {number(filteredEmployeeActivity.length)} of {number(employeeActivity.employees.length)} employees</p>
+                        <p className="px-6 pt-3 text-xs text-slate-500">Showing {number(filteredEmployeeActivity.length)} of {number(employeeActivity.employees.length)} employees · {date(employeeActivity.start_date)} – {date(employeeActivity.end_date)}</p>
                         <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-6 py-3">Employee</th><th className="px-6 py-3">Department</th><th className="px-6 py-3">AI requests</th><th className="px-6 py-3">Success / failed</th><th className="px-6 py-3">Sessions</th><th className="px-6 py-3">Uploads</th><th className="px-6 py-3">Tokens recorded</th><th className="px-6 py-3">Last activity</th></tr></thead>
                             <tbody className="divide-y divide-slate-100">{filteredEmployeeActivity.map((employee) => <tr key={employee.user_id}><td className="px-6 py-4"><p className="font-medium">{employee.name}</p><p className="text-xs text-slate-500">{employee.email || employee.role}</p></td><td className="px-6 py-4">{employee.department}</td><td className="px-6 py-4">{number(employee.ai_requests)}</td><td className="px-6 py-4">{number(employee.successful_requests)} / {number(employee.failed_requests)}</td><td className="px-6 py-4">{number(employee.chat_sessions)}</td><td className="px-6 py-4">{number(employee.document_uploads)}</td><td className="px-6 py-4">{employee.tokens_recorded ? number(employee.tokens_recorded) : "—"}</td><td className="px-6 py-4">{employee.last_activity_at ? date(employee.last_activity_at) : "No activity"}</td></tr>)}{filteredEmployeeActivity.length === 0 && <tr><td colSpan={8} className="px-6 py-8 text-center text-slate-500">No employees match these filters.</td></tr>}</tbody></table></div>
                         <p className="border-t border-slate-100 px-6 py-3 text-xs text-slate-400">Token totals include only provider-reported usage. Activity counts are not a measure of productivity.</p>
