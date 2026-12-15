@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { streamAgentChat, Source, LLMProvider } from "@/lib/api";
-import { createChatSession, saveChatMessage, updateChatMessage, updateChatSessionTitle, deleteChatSession, getChatSessions, getChatMessages } from "@/lib/chat";
+import { createChatSession, generateConversationTitle, saveChatMessage, updateChatMessage, updateChatSessionTitle, deleteChatSession, getChatSessions, getChatMessages } from "@/lib/chat";
 
 interface Message { id?: string; role: "user" | "assistant"; content: string; sources?: Source[]; feedback?: "helpful" | "not_helpful" | null; }
 interface ChatSession { id: string; title: string; created_at?: string; }
@@ -253,7 +253,7 @@ export default function ChatPage() {
     try {
       let currentSessionId = sessionId;
       if (!currentSessionId) {
-        const created = await createChatSession(currentQuestion.slice(0, 60));
+        const created = await createChatSession(generateConversationTitle(currentQuestion));
         currentSessionId = created.id;
         setSessionId(currentSessionId);
         setSessions(previous => [created, ...previous]);
