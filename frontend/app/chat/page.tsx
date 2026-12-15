@@ -116,11 +116,16 @@ export default function ChatPage() {
         setSessions(previous => [created, ...previous]);
       }
       await saveChatMessage(currentSessionId!, "user", currentQuestion);
+      const conversationHistory = messages
+        .filter(message => message.content.trim())
+        .slice(-10)
+        .map(message => ({ role: message.role, content: message.content }));
       const fullAnswer = await streamAgentChat(
         currentQuestion, provider,
         chunk => setMessages(previous => previous.map((m, i) => i === previous.length - 1 && m.role === "assistant" ? { ...m, content: m.content + chunk } : m)),
         sources => setMessages(previous => previous.map((m, i) => i === previous.length - 1 && m.role === "assistant" ? { ...m, sources } : m)),
-        department
+        department,
+        conversationHistory
       );
       await saveChatMessage(currentSessionId!, "assistant", fullAnswer);
     } catch (err) {
