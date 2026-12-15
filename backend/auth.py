@@ -1,8 +1,8 @@
-from fastapi import HTTPException
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from typing import Optional
 
-from supabase import create_client, Client
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from supabase import Client, create_client
 
 from config import SUPABASE_URL, SUPABASE_SECRET_KEY
 
@@ -12,7 +12,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_current_user(
-    credentials: Optional[HTTPAuthorizationCredentials] = __import__("fastapi").Depends(bearer_scheme),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
 ):
     """Validate the Supabase access token and return its authenticated user."""
     if credentials is None or credentials.scheme.lower() != "bearer":
@@ -29,7 +29,7 @@ def get_current_user(
     return response.user
 
 
-def get_current_admin(user=__import__("fastapi").Depends(get_current_user)):
+def get_current_admin(user=Depends(get_current_user)):
     """Require an authenticated user whose trusted profile role is admin."""
     try:
         response = (
