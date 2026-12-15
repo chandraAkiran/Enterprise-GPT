@@ -918,9 +918,12 @@ export interface AdminAuditLog {
     created_at: string;
 }
 
-export async function getAdminAuditLogs(offset = 0, limit = 25): Promise<{ audit_logs: AdminAuditLog[]; offset: number; limit: number; has_more: boolean }> {
+export async function getAdminAuditLogs(offset = 0, limit = 25, filters: { action?: string; startDate?: string; endDate?: string } = {}): Promise<{ audit_logs: AdminAuditLog[]; offset: number; limit: number; has_more: boolean }> {
     const headers = await getAuthHeaders();
     const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+    if (filters.action) params.set("action", filters.action);
+    if (filters.startDate) params.set("start_date", filters.startDate);
+    if (filters.endDate) params.set("end_date", filters.endDate);
     const response = await fetch(`${API_URL}/admin/audit-logs?${params.toString()}`, { headers });
     if (!response.ok) {
         const error = await response.json().catch(() => null);
