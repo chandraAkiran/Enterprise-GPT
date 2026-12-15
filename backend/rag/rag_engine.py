@@ -143,7 +143,7 @@ def ask_question(
 
     results = search_documents(
         query_embedding=query_embedding,
-        user_id=user_id,
+        user_id=None,
         department=department,
         top_k=TOP_K
     )
@@ -262,7 +262,7 @@ def stream_question(
 
         results = search_documents(
             query_embedding=query_embedding,
-            user_id=user_id,
+            user_id=None,
             department=department,
             top_k=TOP_K
         )
