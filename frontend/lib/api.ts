@@ -146,6 +146,20 @@ export async function uploadDocument(
 }
 
 
+export async function retryDocumentProcessing(documentId: string) {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/documents/${documentId}/retry`, {
+        method: "POST",
+        headers,
+    });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Document processing retry failed");
+    }
+    return response.json();
+}
+
+
 // =====================================================
 // GET DOCUMENTS
 // =====================================================
