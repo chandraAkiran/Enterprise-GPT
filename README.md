@@ -85,25 +85,56 @@ The application combines a Next.js frontend, a FastAPI backend, Supabase service
 
 ### Architecture
 
-```text
-                         Employee / Administrator
-                                   |
-                                   v
-                    Next.js + React + TypeScript
-                              (Vercel)
-                                   |
-                              HTTPS API
-                                   |
-                                   v
-                           FastAPI Backend
-                              (Render)
-                          /       |        \
-                         /        |         \
-                        v         v          v
-                  Supabase    ChromaDB    LLM provider
-                 Auth, DB,    Embeddings  Gemini / OpenAI
-                 PDF storage  and search
+The diagrams below show the main application components and the two stages of the RAG workflow: document ingestion and question answering.
+
+#### 1. High-level system architecture
+
+```mermaid
+flowchart TB
+    U[Employee / Administrator] --> FE[Next.js + React + TypeScript<br/>Frontend on Vercel]
+    FE -->|HTTPS REST API + access token| API[FastAPI Backend on Render]
+
+    API --> AUTH[Supabase Auth<br/>Token validation]
+    API --> DB[(Supabase PostgreSQL<br/>Profiles, documents, chat and activity)]
+    API --> STORE[(Supabase Storage<br/>Original PDF files)]
+    API --> VDB[(ChromaDB<br/>Document embeddings and metadata)]
+    API --> EMB[Gemini Embedding Model]
+    API --> LLM[Response LLM<br/>Gemini or OpenAI]
+
+    VDB -->|Relevant document chunks| API
+    API -->|Context-grounded answer| FE
+    FE --> U
 ```
+
+#### 2. RAG document ingestion pipeline
+
+```mermaid
+flowchart TD
+    A[Employee uploads PDF] --> B[FastAPI validates upload]
+    B --> C[Store original PDF in Supabase Storage]
+    C --> D[Extract text page by page]
+    D --> E[Split text into overlapping chunks]
+    E --> F[Generate chunk embeddings with Gemini]
+    F --> G[(Store vectors and metadata in ChromaDB)]
+    B --> H[(Save document metadata and status in Supabase)]
+    G --> I[Document is available for semantic retrieval]
+```
+
+#### 3. RAG question-answering pipeline
+
+```mermaid
+flowchart TD
+    A[Employee asks a question] --> B[FastAPI receives question and filters]
+    B --> C[Generate query embedding with Gemini]
+    C --> D[Search ChromaDB by vector similarity]
+    D --> E[Retrieve top 5 relevant chunks]
+    E --> F[Build prompt with retrieved context]
+    F --> G[Selected LLM generates an answer]
+    G --> H[Return answer and available source references]
+    H --> I[Frontend displays response]
+```
+
+**How to read the flow:** Ingestion prepares and indexes company documents before a question is asked. At query time, the application retrieves relevant chunks from that index and supplies them to the language model as context. This is Retrieval-Augmented Generation (RAG).
 
 **Important distinction:** Document embeddings and retrieval currently use the Gemini embedding configuration. Selecting OpenAI changes the response-generation provider; it does not automatically switch the embedding model.
 
