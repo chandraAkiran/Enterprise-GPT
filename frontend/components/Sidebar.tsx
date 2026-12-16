@@ -10,6 +10,7 @@ import { getProfile, EmployeeProfile } from "../lib/api";
 const navigation = [
     { href: "/dashboard", label: "Dashboard", icon: "▦" },
     { href: "/chat", label: "AI Chat", icon: "✧" },
+    { href: "/search", label: "Global Search", icon: "⌕" },
     { href: "/documents", label: "Documents", icon: "▤" },
     { href: "/settings", label: "My Profile", icon: "◉" },
 ];
