@@ -1107,3 +1107,34 @@ export async function updateEmployeeRole(employeeId: string, role: "user" | "adm
     }
     return response.json();
 }
+
+
+export interface SystemHealthCheck {
+    name: string;
+    status: "healthy" | "warning" | "error" | "configured" | "missing";
+    message: string;
+    detail?: string;
+    live_tested?: boolean;
+    indexed_chunks?: number;
+    expected_chunks?: number;
+    ready_documents?: number;
+    processing_documents?: number;
+    failed_documents?: number;
+}
+
+export interface SystemHealthReport {
+    checked_at: string;
+    duration_ms: number;
+    backend: { status: string; message: string };
+    checks: SystemHealthCheck[];
+}
+
+export async function getSystemHealth(): Promise<SystemHealthReport> {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/admin/system-health`, { headers, cache: "no-store" });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load system health");
+    }
+    return response.json();
+}
