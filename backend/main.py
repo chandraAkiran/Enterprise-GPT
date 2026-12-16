@@ -6,7 +6,7 @@ import hashlib
 from datetime import date as date_type, datetime, time as datetime_time, timezone
 
 from telemetry import record_ai_usage
-from config import GEMINI_MODEL, GEMINI_API_KEY
+from config import GEMINI_MODEL, GEMINI_API_KEY, VECTOR_DIR
 
 from fastapi import (
     FastAPI,
@@ -270,15 +270,29 @@ def admin_system_health(admin=Depends(get_current_admin)):
         expected_chunks = sum(int(row.get("chunk_count") or 0) for row in current_ready)
         failed_documents = sum(1 for row in document_rows if row.get("status") == "failed")
         processing_documents = sum(1 for row in document_rows if row.get("status") == "processing")
+        indexed_rows = collection.get(include=["metadatas"])
+        indexed_document_ids = sorted({
+            str(metadata.get("document_id"))
+            for metadata in (indexed_rows.get("metadatas") or [])
+            if metadata and metadata.get("document_id")
+        })
+        expected_document_ids = sorted(str(row.get("id")) for row in current_ready)
+        missing_document_ids = sorted(set(expected_document_ids) - set(indexed_document_ids))
         checks.append({
             "name": "Document indexing",
-            "status": "healthy" if indexed_chunks == expected_chunks else "warning",
+            "status": "healthy" if indexed_chunks == expected_chunks and not missing_document_ids else "warning",
             "message": "Indexed chunks compared with current ready documents",
             "indexed_chunks": indexed_chunks,
             "expected_chunks": expected_chunks,
             "ready_documents": len(current_ready),
             "processing_documents": processing_documents,
             "failed_documents": failed_documents,
+            "missing_index_documents": len(missing_document_ids),
+            "missing_document_ids": missing_document_ids[:20],
+            "storage_path": str(VECTOR_DIR),
+            "storage_path_exists": VECTOR_DIR.exists(),
+            "storage_path_writable": os.access(str(VECTOR_DIR), os.W_OK),
+            "storage_backend": "Local ChromaDB. Configure a Render Persistent Disk and set CHROMA_DB_PATH for durable storage.",
         })
     except Exception as error:
         checks.append({"name": "Document indexing", "status": "error", "message": "Unable to inspect document index", "detail": str(error)[:240]})
@@ -300,6 +314,45 @@ def admin_system_health(admin=Depends(get_current_admin)):
         "message": "API key configured; live inference not tested" if openai_configured else "OPENAI_API_KEY is not configured",
         "live_tested": False,
     })
+
+@app.post("/admin/system-health/providers/{provider}")
+def test_ai_provider(provider: str, admin=Depends(get_current_admin)):
+    """Run a small, administrator-triggered live model check."""
+    provider = validate_provider(provider)
+    started = time.perf_counter()
+    try:
+        from llm.provider import get_llm
+        response = get_llm(provider).invoke("Reply with exactly: connection successful")
+        content = getattr(response, "content", "")
+        if isinstance(content, list):
+            content = " ".join(str(item.get("text", "")) if isinstance(item, dict) else str(item) for item in content)
+        if not str(content).strip():
+            raise RuntimeError("The provider returned an empty response")
+        return {
+            "provider": provider,
+            "status": "available",
+            "message": "Live model request succeeded",
+            "model": telemetry_model(provider),
+            "latency_ms": round((time.perf_counter() - started) * 1000),
+            "tested_at": datetime.now(timezone.utc).isoformat(),
+        }
+    except Exception as error:
+        message = str(error).lower()
+        if "429" in message or "quota" in message or "resource_exhausted" in message:
+            category, friendly = "quota_or_rate_limit", "Provider quota or rate limit reached"
+        elif "401" in message or "403" in message or "api key" in message or "unauthorized" in message:
+            category, friendly = "authentication", "Provider authentication failed; check the API key and permissions"
+        else:
+            category, friendly = "connection_or_model", "Provider request failed; check provider availability and model access"
+        return {
+            "provider": provider,
+            "status": "error",
+            "message": friendly,
+            "error_category": category,
+            "latency_ms": round((time.perf_counter() - started) * 1000),
+            "tested_at": datetime.now(timezone.utc).isoformat(),
+        }
+
 
     return {
         "checked_at": datetime.now(timezone.utc).isoformat(),
