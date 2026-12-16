@@ -195,6 +195,37 @@ export async function getDocuments() {
 
 
 // =====================================================
+// GLOBAL KNOWLEDGE SEARCH
+// =====================================================
+
+export interface KnowledgeSearchMatch {
+    document_id: string;
+    source: string;
+    page: number;
+    department: string;
+    snippet: string;
+    distance?: number | null;
+}
+
+export async function searchKnowledge(
+    query: string,
+    department: string = "All Departments"
+): Promise<{ matches: KnowledgeSearchMatch[] }> {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/search`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ query, department, limit: 30 }),
+    });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Knowledge search failed");
+    }
+    return response.json();
+}
+
+
+// =====================================================
 // DELETE DOCUMENT
 // =====================================================
 
