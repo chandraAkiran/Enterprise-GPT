@@ -90,6 +90,7 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:3000",
         "https://enterprise-gpt-self.vercel.app",
+        "https://enterprise-gpt-git-feature-refe-9192c2-c9a9kiran-8761s-projects.vercel.app",
     ],
     allow_credentials=True,
     allow_methods=["*"],
