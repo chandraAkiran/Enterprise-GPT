@@ -53,6 +53,7 @@ from rag.embeddings import (
 from rag.vector_store import (
     add_documents,
     delete_document,
+    search_documents,
 )
 
 from rag.rag_engine import (
@@ -118,6 +119,12 @@ class ChatRequest(BaseModel):
     provider: str = "gemini"
     department: str = "All Departments"
     conversation_history: list[dict] | None = None
+
+
+class KnowledgeSearchRequest(BaseModel):
+    query: str
+    department: str = "All Departments"
+    limit: int = 30
 
 
 # =====================================================
@@ -233,6 +240,54 @@ def health_check():
     return {
         "status": "healthy"
     }
+
+
+# =====================================================
+# GLOBAL KNOWLEDGE SEARCH
+# =====================================================
+
+@app.post("/search")
+def global_knowledge_search(
+    request: KnowledgeSearchRequest,
+    user=Depends(get_current_user),
+):
+    query = request.query.strip()
+    if len(query) < 2:
+        raise HTTPException(status_code=400, detail="Enter at least 2 characters to search")
+    if len(query) > 300:
+        raise HTTPException(status_code=400, detail="Search query must be 300 characters or fewer")
+
+    department = (request.department or "All Departments").strip()
+    limit = max(1, min(int(request.limit or 30), 50))
+
+    try:
+        query_embedding = generate_embedding(query)
+        results = search_documents(
+            query_embedding=query_embedding,
+            user_id=None,
+            top_k=limit,
+            department=department,
+        )
+        documents = (results.get("documents") or [[]])[0]
+        metadatas = (results.get("metadatas") or [[]])[0]
+        distances = (results.get("distances") or [[]])[0]
+        matches = []
+        for index, content in enumerate(documents):
+            metadata = metadatas[index] if index < len(metadatas) else {}
+            matches.append({
+                "document_id": str(metadata.get("document_id") or ""),
+                "source": str(metadata.get("source") or "Uploaded document"),
+                "page": int(metadata.get("page") or 1),
+                "department": str(metadata.get("department") or "General"),
+                "snippet": str(content or "")[:900],
+                "distance": distances[index] if index < len(distances) else None,
+            })
+        return {"matches": matches}
+    except HTTPException:
+        raise
+    except Exception as error:
+        print("Global knowledge search error:", str(error))
+        raise HTTPException(status_code=500, detail="Unable to search company knowledge right now")
 
 
 # =====================================================
