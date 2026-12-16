@@ -1138,3 +1138,27 @@ export async function getSystemHealth(): Promise<SystemHealthReport> {
     }
     return response.json();
 }
+
+export interface ProviderTestResult {
+    provider: LLMProvider;
+    status: "available" | "error";
+    message: string;
+    model?: string;
+    error_category?: string;
+    latency_ms: number;
+    tested_at: string;
+}
+
+export async function testAIProvider(provider: LLMProvider): Promise<ProviderTestResult> {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/admin/system-health/providers/${provider}`, {
+        method: "POST",
+        headers,
+        cache: "no-store",
+    });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || `Unable to test ${provider}`);
+    }
+    return response.json();
+}
