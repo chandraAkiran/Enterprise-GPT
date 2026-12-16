@@ -272,7 +272,7 @@ def admin_system_health(admin=Depends(get_current_admin)):
         processing_documents = sum(1 for row in document_rows if row.get("status") == "processing")
         checks.append({
             "name": "Document indexing",
-            "status": "healthy" if indexed_chunks >= expected_chunks else "warning",
+            "status": "healthy" if indexed_chunks == expected_chunks else "warning",
             "message": "Indexed chunks compared with current ready documents",
             "indexed_chunks": indexed_chunks,
             "expected_chunks": expected_chunks,
