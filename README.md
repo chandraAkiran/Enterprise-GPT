@@ -134,6 +134,147 @@ flowchart TD
     H --> I[Frontend displays response]
 ```
 
+#### 4. Overall application system flow
+
+This diagram combines authentication, employee workflows, document ingestion, RAG question answering and administrator operations.
+
+```mermaid
+flowchart TB
+    PERSON[Employee or Administrator] --> UI[Next.js web application on Vercel]
+    UI --> AUTH[Supabase Auth sign-in]
+    AUTH -->|Access token| API[FastAPI API on Render]
+    API --> VERIFY[Validate token and load profile role]
+    VERIFY -->|Employee| EMP[Employee permissions]
+    VERIFY -->|Admin role| ADMIN[Admin-only permissions]
+
+    EMP --> DOC[Upload and browse documents]
+    EMP --> ASK[Ask questions in AI Chat]
+    DOC --> INGEST[PDF validation and text extraction]
+    INGEST --> SPLIT[Chunk text and create Gemini embeddings]
+    SPLIT --> VECTOR[(ChromaDB vector index)]
+    INGEST --> FILES[(Supabase Storage: original PDFs)]
+    INGEST --> META[(Supabase PostgreSQL: document metadata)]
+
+    ASK --> QEMB[Create query embedding]
+    QEMB --> RETRIEVE[Retrieve relevant chunks from ChromaDB]
+    VECTOR --> RETRIEVE
+    RETRIEVE --> PROMPT[Build grounded prompt with source context]
+    PROMPT --> MODEL[Gemini or OpenAI response model]
+    MODEL --> ANSWER[Answer and source references]
+    ANSWER --> UI
+
+    ADMIN --> MGMT[Manage employees and documents]
+    ADMIN --> ANALYTICS[Analytics, activity, AI usage and audit logs]
+    MGMT --> META
+    ANALYTICS --> DBMETRICS[(Supabase operational tables)]
+    API --> DBMETRICS
+```
+
+#### 5. Database entity-relationship overview
+
+The ER overview below reflects the tables and columns referenced by the application and the checked-in Supabase migrations. Supabase Auth owns the identity records; `profiles` stores employee details and role information. Some links are application-level relationships inferred from the backend queries, so confirm the live Supabase constraints before treating this as a migration diagram.
+
+```mermaid
+erDiagram
+    AUTH_USERS ||--o| PROFILES : "profile for"
+    AUTH_USERS ||--o{ DOCUMENTS : "uploads"
+    AUTH_USERS ||--o{ CHAT_SESSIONS : "creates"
+    CHAT_SESSIONS ||--o{ CHAT_MESSAGES : "contains"
+    AUTH_USERS ||--o{ CHAT_MESSAGES : "authors"
+    AUTH_USERS ||--o{ AI_USAGE_EVENTS : "generates"
+    AUTH_USERS o|--o{ ADMIN_AUDIT_LOGS : "performs"
+
+    AUTH_USERS {
+        uuid id PK
+    }
+    PROFILES {
+        uuid id PK,FK
+        text name
+        text department
+        text job_title
+        text role
+    }
+    DOCUMENTS {
+        uuid id PK
+        uuid user_id FK
+        text document_name
+        text document_type
+        text access_level
+        text department
+        text status
+        uuid document_group_id
+        int version_number
+        boolean is_current
+        text file_hash
+        text processing_error
+    }
+    CHAT_SESSIONS {
+        uuid id PK
+        uuid user_id FK
+    }
+    CHAT_MESSAGES {
+        uuid id PK
+        uuid user_id FK
+        uuid session_id FK
+        text role
+        text feedback
+    }
+    AI_USAGE_EVENTS {
+        bigint id PK
+        uuid user_id FK
+        text route
+        text provider
+        text model
+        text status
+        int latency_ms
+        int total_tokens
+        timestamptz created_at
+    }
+    ADMIN_AUDIT_LOGS {
+        bigint id PK
+        uuid actor_id FK
+        text action
+        text target_type
+        text target_id
+        jsonb details
+        timestamptz created_at
+    }
+```
+
+**Entity notes**
+- `profiles.id` corresponds to the authenticated Supabase user ID; the backend reads the profile role to authorize administrator routes.
+- `documents` stores document ownership, department/classification metadata, processing status and version information. The original PDF is stored separately in Supabase Storage.
+- `chat_sessions` and `chat_messages` support conversation history; assistant messages can store optional helpful/not-helpful feedback.
+- `ai_usage_events` stores request telemetry such as provider, model, latency, status and token counts—not prompts, answers or document contents.
+- `admin_audit_logs` records administrator actions and their targets without storing document contents.
+
+#### 6. Production deployment architecture
+
+```mermaid
+flowchart TB
+    DEV[Developer] --> GIT[GitHub repository: main branch]
+    GIT --> VERCEL[Vercel deployment<br/>Next.js frontend]
+    GIT --> RENDER[Render deployment<br/>FastAPI backend]
+
+    BROWSER[Employee or Admin browser] -->|HTTPS| VERCEL
+    VERCEL -->|API requests + Supabase access token| RENDER
+
+    RENDER -->|Auth validation and database queries| SUPABASE[(Supabase<br/>Auth + PostgreSQL)]
+    RENDER -->|Upload and download source PDFs| STORAGE[(Supabase Storage)]
+    RENDER -->|Read/write vectors| DISK[(ChromaDB on Render Persistent Disk)]
+    RENDER --> GEMINI[Google Gemini<br/>Embeddings and optional responses]
+    RENDER --> OPENAI[OpenAI<br/>Optional response generation]
+
+    VERCEL -. frontend hosting .-> BROWSER
+```
+
+**Deployment notes**
+- Vercel hosts the frontend; Render runs the FastAPI service.
+- Supabase provides authentication, PostgreSQL data and original PDF storage.
+- ChromaDB is a local vector store on the backend service. Its data survives Render restarts/redeployments only when `CHROMA_DB_PATH` points to an attached Persistent Disk mount.
+- Gemini is used for embeddings in the current configuration. OpenAI is an optional response-generation provider.
+- GitHub is the source repository; deployments are configured in the respective hosting services.
+
 **How to read the flow:** Ingestion prepares and indexes company documents before a question is asked. At query time, the application retrieves relevant chunks from that index and supplies them to the language model as context. This is Retrieval-Augmented Generation (RAG).
 
 **Important distinction:** Document embeddings and retrieval currently use the Gemini embedding configuration. Selecting OpenAI changes the response-generation provider; it does not automatically switch the embedding model.
