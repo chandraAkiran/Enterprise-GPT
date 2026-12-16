@@ -1111,7 +1111,7 @@ export async function updateEmployeeRole(employeeId: string, role: "user" | "adm
 
 export interface SystemHealthCheck {
     name: string;
-    status: "healthy" | "warning" | "error" | "configured" | "missing";
+    status: "healthy" | "warning" | "error" | "configured" | "available" | "missing";
     message: string;
     detail?: string;
     live_tested?: boolean;
