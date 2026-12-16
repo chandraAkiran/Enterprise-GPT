@@ -1759,6 +1759,29 @@ def admin_get_audit_logs(
             .execute()
         )
         rows = result.data or []
+        actor_ids = list({
+            str(row.get("actor_id"))
+            for row in rows[:limit]
+            if row.get("actor_id")
+        })
+        actors_by_id = {}
+        if actor_ids:
+            profiles = fetch_all_rows(
+                supabase.table("profiles")
+                .select("id, name, email")
+                .in_("id", actor_ids)
+            )
+            actors_by_id = {
+                str(profile.get("id")): profile
+                for profile in profiles
+                if profile.get("id")
+            }
+
+        for row in rows[:limit]:
+            actor = actors_by_id.get(str(row.get("actor_id")), {})
+            row["actor_name"] = actor.get("name") or actor.get("email") or None
+            row["actor_email"] = actor.get("email")
+
         return {
             "audit_logs": rows[:limit],
             "offset": offset,
