@@ -2011,6 +2011,7 @@ def admin_get_audit_logs(
         "document_version_uploaded",
         "document_processing_retry_succeeded",
         "document_processing_retry_failed",
+        "document_index_rebuild",
     }
     if action and action not in supported_actions:
         raise HTTPException(status_code=400, detail="Unsupported audit action filter")
