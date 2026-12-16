@@ -6,7 +6,7 @@ import hashlib
 from datetime import date as date_type, datetime, time as datetime_time, timezone
 
 from telemetry import record_ai_usage
-from config import GEMINI_MODEL
+from config import GEMINI_MODEL, GEMINI_API_KEY
 
 from fastapi import (
     FastAPI,
@@ -54,6 +54,7 @@ from rag.vector_store import (
     add_documents,
     delete_document,
     search_documents,
+    collection,
 )
 
 from rag.rag_engine import (
@@ -239,6 +240,72 @@ def health_check():
 
     return {
         "status": "healthy"
+    }
+
+# =====================================================
+# ADMIN SYSTEM MONITORING
+# =====================================================
+
+@app.get("/admin/system-health")
+def admin_system_health(admin=Depends(get_current_admin)):
+    """Return dependency and document-index diagnostics for administrators."""
+    checks = []
+    started = time.perf_counter()
+
+    try:
+        supabase.table("profiles").select("id").limit(1).execute()
+        checks.append({"name": "Supabase", "status": "healthy", "message": "Database query succeeded"})
+    except Exception as error:
+        checks.append({"name": "Supabase", "status": "error", "message": "Database query failed", "detail": str(error)[:240]})
+
+    try:
+        indexed_chunks = int(collection.count())
+        document_rows = fetch_all_rows(
+            supabase.table("documents").select("id,status,chunk_count,is_current")
+        )
+        current_ready = [
+            row for row in document_rows
+            if row.get("status") == "ready" and row.get("is_current", True) is not False
+        ]
+        expected_chunks = sum(int(row.get("chunk_count") or 0) for row in current_ready)
+        failed_documents = sum(1 for row in document_rows if row.get("status") == "failed")
+        processing_documents = sum(1 for row in document_rows if row.get("status") == "processing")
+        checks.append({
+            "name": "Document indexing",
+            "status": "healthy" if indexed_chunks >= expected_chunks else "warning",
+            "message": "Indexed chunks compared with current ready documents",
+            "indexed_chunks": indexed_chunks,
+            "expected_chunks": expected_chunks,
+            "ready_documents": len(current_ready),
+            "processing_documents": processing_documents,
+            "failed_documents": failed_documents,
+        })
+    except Exception as error:
+        checks.append({"name": "Document indexing", "status": "error", "message": "Unable to inspect document index", "detail": str(error)[:240]})
+
+    checks.append({
+        "name": "Gemini",
+        "status": "configured" if GEMINI_API_KEY else "missing",
+        "message": "API key configured; live inference not tested" if GEMINI_API_KEY else "GEMINI_API_KEY is not configured",
+        "live_tested": False,
+    })
+    try:
+        from llm.openai_llm import OPENAI_API_KEY
+        openai_configured = bool(OPENAI_API_KEY)
+    except Exception:
+        openai_configured = False
+    checks.append({
+        "name": "OpenAI",
+        "status": "configured" if openai_configured else "missing",
+        "message": "API key configured; live inference not tested" if openai_configured else "OPENAI_API_KEY is not configured",
+        "live_tested": False,
+    })
+
+    return {
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        "backend": {"status": "healthy", "message": "Monitoring endpoint responded"},
+        "duration_ms": round((time.perf_counter() - started) * 1000),
+        "checks": checks,
     }
 
 
