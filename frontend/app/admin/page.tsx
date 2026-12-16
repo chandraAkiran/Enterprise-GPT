@@ -553,9 +553,9 @@ export default function AdminPage() {
                 <section className="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div className="border-b border-slate-100 p-6">
                         <h2 className="text-lg font-semibold text-slate-950">Admin audit trail</h2>
-                        <p className="mt-1 text-sm text-slate-500">Recent administrator role changes and document deletions.</p>
+                        <p className="mt-1 text-sm text-slate-500">Recent role changes, document uploads, deletions, and processing events.</p>
                         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_auto]">
-                            <select aria-label="Filter audit action" value={auditAction} onChange={(event) => setAuditAction(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="">All actions</option><option value="employee_role_changed">Employee role changed</option><option value="document_deleted">Document deleted</option></select>
+                            <select aria-label="Filter audit action" value={auditAction} onChange={(event) => setAuditAction(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="">All actions</option><option value="employee_role_changed">Employee role changed</option><option value="document_uploaded">Document uploaded</option><option value="document_version_uploaded">Document version uploaded</option><option value="document_deleted">Document deleted</option><option value="document_processing_retry_succeeded">Processing retry succeeded</option><option value="document_processing_retry_failed">Processing retry failed</option></select>
                             <input aria-label="Audit start date" type="date" value={auditStartDate} onChange={(event) => setAuditStartDate(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                             <input aria-label="Audit end date" type="date" value={auditEndDate} onChange={(event) => setAuditEndDate(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                             <button type="button" disabled={auditLoading} onClick={() => void changeAuditPage(0)} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{auditLoading ? "Applying…" : "Apply filters"}</button>
@@ -565,7 +565,7 @@ export default function AdminPage() {
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[680px] text-left text-sm">
                             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                                <tr><th className="px-6 py-3 font-medium">Action</th><th className="px-6 py-3 font-medium">Target</th><th className="px-6 py-3 font-medium">Details</th><th className="px-6 py-3 font-medium">Administrator ID</th><th className="px-6 py-3 font-medium">Date</th></tr>
+                                <tr><th className="px-6 py-3 font-medium">Action</th><th className="px-6 py-3 font-medium">Target</th><th className="px-6 py-3 font-medium">Details</th><th className="px-6 py-3 font-medium">Actor ID</th><th className="px-6 py-3 font-medium">Date</th></tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
                                 {auditLogs.map((log) => (
@@ -575,7 +575,12 @@ export default function AdminPage() {
                                         <td className="px-6 py-4 text-slate-600">
                                             {log.action === "employee_role_changed"
                                                 ? `${String(log.details.from_role ?? "—")} → ${String(log.details.to_role ?? "—")}`
-                                                : String(log.details.document_name ?? "Document removed")}
+                                                : <>
+                                                    <span>{String(log.details.document_name ?? log.details.file_name ?? "Document event")}</span>
+                                                    {log.details.version_number != null && <span className="ml-2 text-xs text-slate-500">v{String(log.details.version_number)}</span>}
+                                                    {(log.details.page_count != null || log.details.chunk_count != null) && <span className="block text-xs text-slate-500">{String(log.details.page_count ?? "—")} pages · {String(log.details.chunk_count ?? "—")} chunks</span>}
+                                                    {log.details.error_category != null && <span className="block text-xs text-rose-600">Error: {String(log.details.error_category)}</span>}
+                                                </>}
                                         </td>
                                         <td className="px-6 py-4 text-xs text-slate-500">{log.actor_id ?? "System / unavailable"}</td>
                                         <td className="px-6 py-4 text-slate-500">{date(log.created_at)}</td>
