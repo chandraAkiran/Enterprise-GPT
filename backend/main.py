@@ -315,6 +315,14 @@ def admin_system_health(admin=Depends(get_current_admin)):
         "live_tested": False,
     })
 
+    return {
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        "backend": {"status": "healthy", "message": "Monitoring endpoint responded"},
+        "duration_ms": round((time.perf_counter() - started) * 1000),
+        "checks": checks,
+    }
+
+
 @app.post("/admin/system-health/providers/{provider}")
 def test_ai_provider(provider: str, admin=Depends(get_current_admin)):
     """Run a small, administrator-triggered live model check."""
@@ -352,14 +360,6 @@ def test_ai_provider(provider: str, admin=Depends(get_current_admin)):
             "latency_ms": round((time.perf_counter() - started) * 1000),
             "tested_at": datetime.now(timezone.utc).isoformat(),
         }
-
-
-    return {
-        "checked_at": datetime.now(timezone.utc).isoformat(),
-        "backend": {"status": "healthy", "message": "Monitoring endpoint responded"},
-        "duration_ms": round((time.perf_counter() - started) * 1000),
-        "checks": checks,
-    }
 
 
 # =====================================================
