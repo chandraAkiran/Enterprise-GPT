@@ -87,7 +87,7 @@ The application combines a Next.js frontend, a FastAPI backend, Supabase service
 
 The diagrams below show the main application components and the two stages of the RAG workflow: document ingestion and question answering.
 
-#### 4. Overall application system flow
+#### 1. Overall application system flow
 
 This diagram combines authentication, employee workflows, document ingestion, RAG question answering and administrator operations.
 
@@ -122,8 +122,6 @@ flowchart TB
     ANALYTICS --> DBMETRICS[(Supabase operational tables)]
     API --> DBMETRICS
 ```
-
-#### 1. Overall application system flow
 
 #### 2. High-level system architecture
 
