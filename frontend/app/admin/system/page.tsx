@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { getSystemHealth, testAIProvider } from "../../../lib/api";
+import { getSystemHealth, testAIProvider, reindexMissingDocuments } from "../../../lib/api";
 import type { LLMProvider, ProviderTestResult, SystemHealthCheck, SystemHealthReport } from "../../../lib/api";
 
 const statusStyles: Record<string, string> = {
@@ -62,6 +62,8 @@ export default function SystemMonitoringPage() {
     const [error, setError] = useState("");
     const [testingProvider, setTestingProvider] = useState<string | null>(null);
     const [providerResults, setProviderResults] = useState<Partial<Record<LLMProvider, ProviderTestResult>>>({});
+    const [reindexing, setReindexing] = useState(false);
+    const [reindexResult, setReindexResult] = useState<{ checked: number; reindexed: number; failed: number; results: Array<{ document_id: string; status: "reindexed" | "error"; chunks?: number; message?: string }> } | null>(null);
 
     async function runProviderTest(provider: LLMProvider) {
         setTestingProvider(provider);
@@ -72,6 +74,24 @@ export default function SystemMonitoringPage() {
             setError(err instanceof Error ? err.message : "Provider test failed.");
         } finally {
             setTestingProvider(null);
+        }
+    }
+
+    async function runReindex() {
+        if (reindexing) return;
+        const confirmed = window.confirm("Rebuild vectors for ready documents that are missing or incomplete in ChromaDB? Original PDFs in Supabase Storage will be used. This may use Gemini embedding quota.");
+        if (!confirmed) return;
+        setReindexing(true);
+        setError("");
+        setReindexResult(null);
+        try {
+            const result = await reindexMissingDocuments();
+            setReindexResult(result);
+            await refresh();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Document index rebuild failed.");
+        } finally {
+            setReindexing(false);
         }
     }
 
@@ -99,10 +119,18 @@ export default function SystemMonitoringPage() {
                         <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">System Monitoring</h1>
                         <p className="mt-2 text-sm text-slate-500">Backend, database, AI provider configuration and document index diagnostics.</p>
                     </div>
-                    <button onClick={() => void refresh()} disabled={loading} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{loading ? "Checking…" : "Refresh checks"}</button>
+                    <div className="flex flex-wrap gap-2">
+                        <button onClick={() => void refresh()} disabled={loading || reindexing} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{loading ? "Checking…" : "Refresh checks"}</button>
+                        <button onClick={() => void runReindex()} disabled={reindexing || loading} className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">{reindexing ? "Rebuilding index…" : "Rebuild missing index"}</button>
+                    </div>
                 </div>
 
                 {error && <div role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
+                {reindexResult && <section className="mt-5 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+                    <p className="font-semibold text-slate-900">Index rebuild result</p>
+                    <p className="mt-1 text-slate-600">Checked {reindexResult.checked} · Reindexed {reindexResult.reindexed} · Failed {reindexResult.failed}</p>
+                    {reindexResult.results.filter(item => item.status === "error").map(item => <p key={item.document_id} className="mt-2 break-all text-xs text-red-700">{item.document_id}: {item.message || "Reindex failed"}</p>)}
+                </section>}
                 {loading && !report && <p className="mt-8 text-sm text-slate-500">Running system checks…</p>}
 
                 {report && (
