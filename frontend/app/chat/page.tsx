@@ -19,10 +19,10 @@ function renderInlineMarkdown(text: string, isUser = false) {
   const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return parts.map((part, index) => {
     if (part.startsWith("**") && part.endsWith("**")) {
-      return <strong key={index} className={`font-semibold ${isUser ? "text-white" : "text-slate-900"}`}>{part.slice(2, -2)}</strong>;
+      return <strong key={index} style={isUser ? { color: "#ffffff" } : undefined} className={`font-semibold ${isUser ? "!text-white" : "text-slate-900"}`}>{part.slice(2, -2)}</strong>;
     }
     if (part.startsWith("*") && part.endsWith("*")) {
-      return <em key={index}>{part.slice(1, -1)}</em>;
+      return <em key={index} style={isUser ? { color: "#ffffff" } : undefined}>{part.slice(1, -1)}</em>;
     }
     return part;
   });
@@ -32,13 +32,13 @@ function MarkdownMessage({ content, variant = "assistant" }: { content: string; 
   const lines = content.replace(/\r/g, "").split("\n");
   const isUser = variant === "user";
   return (
-    <div className={`space-y-2 text-sm leading-7 ${isUser ? "text-white" : "text-slate-700"}`}>
+    <div style={isUser ? { color: "#ffffff" } : { color: "#334155" }} className={`space-y-2 text-sm leading-7 ${isUser ? "!text-white" : "text-slate-700"}`}>
       {lines.map((rawLine, index) => {
         const line = rawLine.trim();
         if (!line) return <div key={index} className="h-1" />;
         if (/^#{1,6}\s+/.test(line)) {
           const heading = line.replace(/^#{1,6}\s+/, "").replace(/\s+#+$/, "");
-          return <h3 key={index} className={`pt-2 text-base font-semibold ${isUser ? "text-white" : "text-slate-900"}`}>{renderInlineMarkdown(heading, isUser)}</h3>;
+          return <h3 key={index} style={isUser ? { color: "#ffffff" } : undefined} className={`pt-2 text-base font-semibold ${isUser ? "!text-white" : "text-slate-900"}`}>{renderInlineMarkdown(heading, isUser)}</h3>;
         }
         if (/^[-*+]\s+/.test(line)) {
           return <div key={index} className="flex gap-2 pl-1"><span className={isUser ? "text-white/70" : "text-slate-400"}>•</span><span>{renderInlineMarkdown(line.replace(/^[-*+]\s+/, ""), isUser)}</span></div>;
@@ -50,7 +50,7 @@ function MarkdownMessage({ content, variant = "assistant" }: { content: string; 
         if (/^---+$/.test(line) || /^\*\*\*+$/.test(line)) {
           return <hr key={index} className={`my-3 ${isUser ? "border-white/20" : "border-slate-200"}`} />;
         }
-        return <p key={index}>{renderInlineMarkdown(line, isUser)}</p>;
+        return <p key={index} style={isUser ? { color: "#ffffff" } : undefined}>{renderInlineMarkdown(line, isUser)}</p>;
       })}
     </div>
   );
