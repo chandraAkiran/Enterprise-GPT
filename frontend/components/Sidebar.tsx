@@ -2,14 +2,25 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import LogoutButton from "./LogoutButton";
 import { getProfile, EmployeeProfile } from "../lib/api";
 
+const navigation = [
+    { href: "/dashboard", label: "Dashboard", icon: "▦" },
+    { href: "/chat", label: "AI Chat", icon: "✧" },
+    { href: "/documents", label: "Documents", icon: "▤" },
+    { href: "/settings", label: "My Profile", icon: "◉" },
+];
+
 export default function Sidebar() {
+    const pathname = usePathname();
     const [isAdmin, setIsAdmin] = useState(false);
     const [profile, setProfile] = useState<EmployeeProfile | null>(null);
     const [currentDateTime, setCurrentDateTime] = useState<Date | null>(null);
+    const [collapsed, setCollapsed] = useState(false);
+    const [notificationsOpen, setNotificationsOpen] = useState(false);
 
     useEffect(() => {
         let active = true;
@@ -57,134 +68,167 @@ export default function Sidebar() {
         hour12: true,
     });
 
+    const linkClass = (href: string) => {
+        const active = pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/"));
+        return [
+            "flex items-center rounded-lg py-3 text-sm font-medium transition-colors",
+            collapsed ? "justify-center px-2" : "gap-3 px-4",
+            active ? "bg-indigo-600 text-white shadow-sm" : "text-gray-300 hover:bg-gray-800 hover:text-white",
+        ].join(" ");
+    };
+
     return (
         <aside
-            className="
-                w-64
-                min-h-screen
-                bg-gray-950
-                text-white
-                p-6
-                flex
-                flex-col
-            "
+            className={`
+                sticky top-0 flex h-screen shrink-0 flex-col
+                bg-gray-950 p-4 text-white transition-all duration-200
+                ${collapsed ? "w-20" : "w-64"}
+            `}
         >
-            {/* Title */}
-            <div className="mb-10">
-                <h1 className="text-xl font-bold">
-                    Enterprise GPT
-                </h1>
-
-                <p className="text-gray-400 text-sm mt-1">
-                    AI Knowledge Assistant
-                </p>
+            <div className={`mb-6 flex items-center ${collapsed ? "justify-center" : "justify-between"}`}>
+                {!collapsed && (
+                    <div>
+                        <h1 className="text-xl font-bold">Enterprise GPT</h1>
+                        <p className="mt-1 text-sm text-gray-400">AI Knowledge Assistant</p>
+                    </div>
+                )}
+                <button
+                    type="button"
+                    onClick={() => setCollapsed(value => !value)}
+                    className="rounded-lg p-2 text-gray-300 hover:bg-gray-800 hover:text-white"
+                    aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                    title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                >
+                    {collapsed ? "»" : "«"}
+                </button>
             </div>
 
-            {/* Navigation */}
-            <nav className="space-y-2 flex-1">
-                <Link
-                    href="/dashboard"
-                    className="
-                        block
-                        px-4
-                        py-3
-                        rounded-lg
-                        hover:bg-gray-800
-                    "
-                >
-                    Dashboard
-                </Link>
+            {!collapsed && (
+                <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-widest text-gray-500">
+                    Workspace
+                </p>
+            )}
 
-                <Link
-                    href="/chat"
-                    className="
-                        block
-                        px-4
-                        py-3
-                        rounded-lg
-                        hover:bg-gray-800
-                    "
-                >
-                    AI Chat
-                </Link>
-
-                <Link
-                    href="/settings"
-                    className="
-                        block
-                        px-4
-                        py-3
-                        rounded-lg
-                        hover:bg-gray-800
-                    "
-                >
-                    My Profile
-                </Link>
-
+            <div className="mb-5 space-y-2">
                 <Link
                     href="/documents"
-                    className="
-                        block
-                        px-4
-                        py-3
-                        rounded-lg
-                        hover:bg-gray-800
-                    "
+                    className={`flex items-center rounded-lg border border-indigo-400/30 bg-indigo-500/10 py-2.5 text-sm font-semibold text-indigo-200 hover:bg-indigo-500/20 ${collapsed ? "justify-center px-2" : "gap-3 px-3"}`}
+                    title="Upload document"
                 >
-                    Documents
+                    <span aria-hidden="true">＋</span>
+                    {!collapsed && <span>Upload document</span>}
                 </Link>
+                <Link
+                    href="/chat"
+                    className={`flex items-center rounded-lg border border-gray-800 py-2.5 text-sm font-medium text-gray-200 hover:bg-gray-800 ${collapsed ? "justify-center px-2" : "gap-3 px-3"}`}
+                    title="Start a new AI chat"
+                >
+                    <span aria-hidden="true">✧</span>
+                    {!collapsed && <span>New AI chat</span>}
+                </Link>
+            </div>
 
-                {/* Only admins can see this link */}
+            {!collapsed && (
+                <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-widest text-gray-500">
+                    Navigation
+                </p>
+            )}
+
+            <nav className="flex-1 space-y-1" aria-label="Main navigation">
+                {navigation.map(item => (
+                    <Link
+                        key={item.href}
+                        href={item.href}
+                        className={linkClass(item.href)}
+                        title={item.label}
+                        aria-current={pathname === item.href ? "page" : undefined}
+                    >
+                        <span className="w-5 text-center text-base" aria-hidden="true">{item.icon}</span>
+                        {!collapsed && <span>{item.label}</span>}
+                    </Link>
+                ))}
+
                 {isAdmin && (
                     <Link
                         href="/admin"
-                        className="
-                            block
-                            px-4
-                            py-3
-                            rounded-lg
-                            hover:bg-gray-800
-                        "
+                        className={linkClass("/admin")}
+                        title="Admin Panel"
+                        aria-current={pathname === "/admin" ? "page" : undefined}
                     >
-                        Admin Panel
+                        <span className="w-5 text-center text-base" aria-hidden="true">⚙</span>
+                        {!collapsed && <span>Admin Panel</span>}
                     </Link>
                 )}
             </nav>
 
-            <div className="mb-4 rounded-xl border border-gray-800 bg-gray-900 p-4">
-                <div className="flex items-center gap-3">
+            <div className="relative mb-3">
+                <button
+                    type="button"
+                    onClick={() => setNotificationsOpen(value => !value)}
+                    className={`flex w-full items-center rounded-lg py-3 text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white ${collapsed ? "justify-center px-2" : "gap-3 px-4"}`}
+                    aria-expanded={notificationsOpen}
+                    aria-controls="sidebar-notifications"
+                    title="Notifications"
+                >
+                    <span aria-hidden="true">♧</span>
+                    {!collapsed && <span>Notifications</span>}
+                </button>
+                {notificationsOpen && (
+                    <div
+                        id="sidebar-notifications"
+                        className={`absolute bottom-full z-20 mb-2 w-64 rounded-xl border border-gray-700 bg-gray-900 p-4 shadow-xl ${collapsed ? "left-14" : "left-0"}`}
+                        role="status"
+                    >
+                        <div className="flex items-center justify-between">
+                            <p className="text-sm font-semibold text-white">Notifications</p>
+                            <button
+                                type="button"
+                                onClick={() => setNotificationsOpen(false)}
+                                className="text-xs text-gray-400 hover:text-white"
+                                aria-label="Close notifications"
+                            >
+                                Close
+                            </button>
+                        </div>
+                        <p className="mt-2 text-xs leading-5 text-gray-400">
+                            Notification delivery is not connected yet. This panel will show document and system updates when a notification service is enabled.
+                        </p>
+                    </div>
+                )}
+            </div>
+
+            <div className="mb-3 rounded-xl border border-gray-800 bg-gray-900 p-3">
+                <div className={`flex items-center ${collapsed ? "justify-center" : "gap-3"}`}>
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-semibold text-white">
                         {(profile?.name || profile?.email || "U").trim().charAt(0).toUpperCase()}
                     </div>
-                    <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-white">
-                            {profile?.name || "Your profile"}
-                        </p>
-                        <p className="truncate text-xs text-gray-400">
-                            {profile?.job_title || profile?.department || profile?.email || "Employee"}
-                        </p>
-                    </div>
+                    {!collapsed && (
+                        <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-white">
+                                {profile?.name || "Your profile"}
+                            </p>
+                            <p className="truncate text-xs text-gray-400">
+                                {profile?.job_title || profile?.department || profile?.email || "Employee"}
+                            </p>
+                        </div>
+                    )}
                 </div>
-                {profile?.department && profile?.job_title && (
-                    <p className="mt-2 truncate text-xs text-gray-500">
-                        {profile.department}
-                    </p>
+                {!collapsed && profile?.department && profile?.job_title && (
+                    <p className="mt-2 truncate text-xs text-gray-500">{profile.department}</p>
                 )}
 
-                <div className="mt-3 border-t border-gray-800 pt-3" aria-live="off">
-                    <p className="text-xs text-gray-400">
-                        {dateText || "Loading date…"}
-                    </p>
-                    <p className="mt-1 text-sm font-semibold tabular-nums text-white">
-                        {timeText || "Loading time…"}
-                    </p>
-                    <p className="mt-1 text-[10px] uppercase tracking-wider text-gray-500">
-                        India Standard Time (IST)
-                    </p>
-                </div>
+                {!collapsed && (
+                    <div className="mt-3 border-t border-gray-800 pt-3" aria-live="off">
+                        <p className="text-xs text-gray-400">{dateText || "Loading date…"}</p>
+                        <p className="mt-1 text-sm font-semibold tabular-nums text-white">{timeText || "Loading time…"}</p>
+                        <p className="mt-1 text-[10px] uppercase tracking-wider text-gray-500">India Standard Time (IST)</p>
+                    </div>
+                )}
             </div>
 
-            <LogoutButton />
+            <div title="Logout">
+                <LogoutButton />
+            </div>
         </aside>
     );
 }
