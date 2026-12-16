@@ -1120,6 +1120,12 @@ export interface SystemHealthCheck {
     ready_documents?: number;
     processing_documents?: number;
     failed_documents?: number;
+    missing_index_documents?: number;
+    missing_document_ids?: string[];
+    storage_path?: string;
+    storage_path_exists?: boolean;
+    storage_path_writable?: boolean;
+    storage_backend?: string;
 }
 
 export interface SystemHealthReport {
