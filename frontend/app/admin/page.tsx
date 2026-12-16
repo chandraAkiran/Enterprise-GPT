@@ -299,7 +299,7 @@ export default function AdminPage() {
 
                 <section className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
                     {[
-                        { label: "Employees", value: employees.length, hint: "Registered employee profiles" },
+                        { label: "Registered accounts", value: employees.length, hint: "Employee and administrator profiles" },
                         { label: "Company documents", value: totals?.documents ?? documents.length, hint: "Shared knowledge library" },
                         { label: "Chat sessions", value: totals?.chat_sessions ?? 0, hint: "Persisted conversations" },
                         { label: "Chat messages", value: totals?.chat_messages ?? 0, hint: "Recorded user and assistant messages" },
@@ -565,7 +565,7 @@ export default function AdminPage() {
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[680px] text-left text-sm">
                             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                                <tr><th className="px-6 py-3 font-medium">Action</th><th className="px-6 py-3 font-medium">Target</th><th className="px-6 py-3 font-medium">Details</th><th className="px-6 py-3 font-medium">Actor ID</th><th className="px-6 py-3 font-medium">Date</th></tr>
+                                <tr><th className="px-6 py-3 font-medium">Action</th><th className="px-6 py-3 font-medium">Target</th><th className="px-6 py-3 font-medium">Details</th><th className="px-6 py-3 font-medium">Actor</th><th className="px-6 py-3 font-medium">Date</th></tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
                                 {auditLogs.map((log) => (
@@ -582,7 +582,7 @@ export default function AdminPage() {
                                                     {log.details.error_category != null && <span className="block text-xs text-rose-600">Error: {String(log.details.error_category)}</span>}
                                                 </>}
                                         </td>
-                                        <td className="px-6 py-4 text-xs text-slate-500">{log.actor_id ?? "System / unavailable"}</td>
+                                        <td className="px-6 py-4 text-slate-600"><span className="font-medium">{log.actor_name ?? (log.actor_id ? "Profile unavailable" : "System / unavailable")}</span>{log.actor_email && <span className="block text-xs text-slate-500">{log.actor_email}</span>}</td>
                                         <td className="px-6 py-4 text-slate-500">{date(log.created_at)}</td>
                                     </tr>
                                 ))}
