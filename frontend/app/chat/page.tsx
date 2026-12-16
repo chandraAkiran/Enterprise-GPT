@@ -15,7 +15,7 @@ const suggestions = [
   "Find the onboarding guidelines.",
 ];
 
-function renderInlineMarkdown(text: string) {
+function renderInlineMarkdown(text: string, isUser = false) {
   const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return parts.map((part, index) => {
     if (part.startsWith("**") && part.endsWith("**")) {
@@ -38,19 +38,19 @@ function MarkdownMessage({ content, variant = "assistant" }: { content: string; 
         if (!line) return <div key={index} className="h-1" />;
         if (/^#{1,6}\s+/.test(line)) {
           const heading = line.replace(/^#{1,6}\s+/, "").replace(/\s+#+$/, "");
-          return <h3 key={index} className="pt-2 text-base font-semibold text-slate-900">{renderInlineMarkdown(heading)}</h3>;
+          return <h3 key={index} className={`pt-2 text-base font-semibold ${isUser ? "text-white" : "text-slate-900"}`}>{renderInlineMarkdown(heading, isUser)}</h3>;
         }
         if (/^[-*+]\s+/.test(line)) {
-          return <div key={index} className="flex gap-2 pl-1"><span className="text-slate-400">•</span><span>{renderInlineMarkdown(line.replace(/^[-*+]\s+/, ""))}</span></div>;
+          return <div key={index} className="flex gap-2 pl-1"><span className={isUser ? "text-white/70" : "text-slate-400"}>•</span><span>{renderInlineMarkdown(line.replace(/^[-*+]\s+/, ""), isUser)}</span></div>;
         }
         if (/^\d+[.)]\s+/.test(line)) {
           const match = line.match(/^(\d+[.)])\s+(.*)$/);
-          return <div key={index} className="flex gap-2 pl-1"><span className="font-medium text-slate-500">{match?.[1]}</span><span>{renderInlineMarkdown(match?.[2] ?? line)}</span></div>;
+          return <div key={index} className="flex gap-2 pl-1"><span className={`font-medium ${isUser ? "text-white/80" : "text-slate-500"}`}>{match?.[1]}</span><span>{renderInlineMarkdown(match?.[2] ?? line, isUser)}</span></div>;
         }
         if (/^---+$/.test(line) || /^\*\*\*+$/.test(line)) {
-          return <hr key={index} className="my-3 border-slate-200" />;
+          return <hr key={index} className={`my-3 ${isUser ? "border-white/20" : "border-slate-200"}`} />;
         }
-        return <p key={index}>{renderInlineMarkdown(line)}</p>;
+        return <p key={index}>{renderInlineMarkdown(line, isUser)}</p>;
       })}
     </div>
   );
