@@ -292,7 +292,10 @@ export default function AdminPage() {
                         <p className="mt-2 text-sm text-slate-500">Manage people, govern shared knowledge, and monitor organization-wide usage.</p>
                         <p className="mt-2 text-xs text-slate-400">Signed in as {email} · Administrator</p>
                     </div>
-                    <button onClick={() => void loadDashboard()} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50">Refresh data</button>
+                    <div className="flex flex-wrap gap-2">
+                        <Link href="/admin/system" className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-100">System Monitoring</Link>
+                        <button onClick={() => void loadDashboard()} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50">Refresh data</button>
+                    </div>
                 </div>
 
                 {error && <div role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
