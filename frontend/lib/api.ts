@@ -1145,6 +1145,28 @@ export async function getSystemHealth(): Promise<SystemHealthReport> {
     return response.json();
 }
 
+export interface ReindexResult {
+    message: string;
+    checked: number;
+    reindexed: number;
+    failed: number;
+    results: Array<{ document_id: string; status: "reindexed" | "error"; chunks?: number; message?: string }>;
+}
+
+export async function reindexMissingDocuments(): Promise<ReindexResult> {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/admin/system-health/reindex`, {
+        method: "POST",
+        headers,
+        cache: "no-store",
+    });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Document index rebuild failed");
+    }
+    return response.json();
+}
+
 export interface ProviderTestResult {
     provider: LLMProvider;
     status: "available" | "error";
