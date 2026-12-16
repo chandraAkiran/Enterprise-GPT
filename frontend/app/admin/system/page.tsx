@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { getSystemHealth } from "../../../lib/api";
-import type { SystemHealthCheck, SystemHealthReport } from "../../../lib/api";
+import { getSystemHealth, testAIProvider } from "../../../lib/api";
+import type { LLMProvider, ProviderTestResult, SystemHealthCheck, SystemHealthReport } from "../../../lib/api";
 
 const statusStyles: Record<string, string> = {
     healthy: "bg-emerald-100 text-emerald-800",
@@ -17,7 +17,7 @@ function Status({ value }: { value: string }) {
     return <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[value] || "bg-slate-100 text-slate-700"}`}>{value.replace("_", " ")}</span>;
 }
 
-function CheckCard({ check }: { check: SystemHealthCheck }) {
+function CheckCard({ check, onTest, testing, testResult }: { check: SystemHealthCheck; onTest: (provider: LLMProvider) => void; testing: string | null; testResult?: ProviderTestResult }) {
     return (
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-start justify-between gap-3">
@@ -34,8 +34,22 @@ function CheckCard({ check }: { check: SystemHealthCheck }) {
                     <div className="rounded-lg bg-slate-50 p-3"><dt className="text-xs text-slate-500">Failed</dt><dd className="mt-1 font-semibold text-slate-900">{check.failed_documents ?? "—"}</dd></div>
                 </dl>
             )}
+            {check.name === "Document indexing" && (
+                <div className="mt-4 space-y-2 text-xs text-slate-500">
+                    <p>Missing indexed documents: {check.missing_index_documents ?? "—"}</p>
+                    {check.storage_path && <p className="break-all">ChromaDB path: {check.storage_path}</p>}
+                    <p>Storage directory: {check.storage_path_exists ? "exists" : "missing"} · {check.storage_path_writable ? "writable" : "not writable"}</p>
+                    <p>{check.storage_backend}</p>
+                    {check.missing_document_ids?.length ? <p className="break-all">Missing document IDs: {check.missing_document_ids.join(", ")}</p> : null}
+                </div>
+            )}
             {(check.name === "Gemini" || check.name === "OpenAI") && (
-                <p className="mt-3 text-xs text-slate-400">Credential presence only. No billable live request was sent.</p>
+                <div className="mt-4">
+                    <p className="text-xs text-slate-500">{check.name === "Gemini" ? "Used for document embeddings and retrieval, as well as Gemini chat responses." : "Used for AI response generation when OpenAI is selected. Document retrieval currently uses Gemini embeddings."}</p>
+                    <button onClick={() => onTest(check.name.toLowerCase() as LLMProvider)} disabled={testing === check.name.toLowerCase() || check.status === "missing"} className="mt-3 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50">{testing === check.name.toLowerCase() ? "Testing provider…" : "Run live connection test"}</button>
+                    {testResult && <div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs"><div className="flex items-center gap-2"><Status value={testResult.status} /><span className="font-medium text-slate-700">{testResult.message}</span></div><p className="mt-1 text-slate-500">{testResult.latency_ms} ms{testResult.model ? " · " + testResult.model : ""}</p></div>}
+                    <p className="mt-2 text-xs text-slate-400">A live test sends a small request to the provider and may use API quota.</p>
+                </div>
             )}
         </article>
     );
@@ -45,6 +59,20 @@ export default function SystemMonitoringPage() {
     const [report, setReport] = useState<SystemHealthReport | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [testingProvider, setTestingProvider] = useState<string | null>(null);
+    const [providerResults, setProviderResults] = useState<Partial<Record<LLMProvider, ProviderTestResult>>>({});
+
+    async function runProviderTest(provider: LLMProvider) {
+        setTestingProvider(provider);
+        try {
+            const result = await testAIProvider(provider);
+            setProviderResults(previous => ({ ...previous, [provider]: result }));
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Provider test failed.");
+        } finally {
+            setTestingProvider(null);
+        }
+    }
 
     const refresh = useCallback(async () => {
         setLoading(true);
@@ -86,7 +114,7 @@ export default function SystemMonitoringPage() {
                             <p className="mt-3 text-xs text-slate-400">Check completed {new Date(report.checked_at).toLocaleString()} · {report.duration_ms} ms</p>
                         </section>
                         <section className="mt-5 grid gap-4 md:grid-cols-2">
-                            {report.checks.map((check) => <CheckCard key={check.name} check={check} />)}
+                            {report.checks.map((check) => <CheckCard key={check.name} check={check} onTest={runProviderTest} testing={testingProvider} testResult={providerResults[check.name.toLowerCase() as LLMProvider]} />)}
                         </section>
                     </>
                 )}
