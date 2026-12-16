@@ -4,38 +4,33 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import LogoutButton from "./LogoutButton";
-import { createClient } from "../lib/supabase/client";
+import { getProfile, EmployeeProfile } from "../lib/api";
 
 export default function Sidebar() {
     const [isAdmin, setIsAdmin] = useState(false);
+    const [profile, setProfile] = useState<EmployeeProfile | null>(null);
 
     useEffect(() => {
-        async function checkAdminRole() {
-            const supabase = createClient();
+        let active = true;
 
-            const {
-                data: { user },
-            } = await supabase.auth.getUser();
-
-            if (!user) {
-                setIsAdmin(false);
-                return;
-            }
-
-            const { data: profile, error } = await supabase
-                .from("profiles")
-                .select("role")
-                .eq("id", user.id)
-                .single();
-
-            if (!error && profile?.role === "admin") {
-                setIsAdmin(true);
-            } else {
+        async function loadProfile() {
+            try {
+                const data = await getProfile();
+                const current = data.profile as EmployeeProfile;
+                if (!active) return;
+                setProfile(current);
+                setIsAdmin(current.role === "admin");
+            } catch {
+                if (!active) return;
+                setProfile(null);
                 setIsAdmin(false);
             }
         }
 
-        checkAdminRole();
+        loadProfile();
+        return () => {
+            active = false;
+        };
     }, []);
 
     return (
@@ -133,6 +128,27 @@ export default function Sidebar() {
                 )}
 
             </nav>
+
+            <div className="mb-4 rounded-xl border border-gray-800 bg-gray-900 p-4">
+                <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-semibold text-white">
+                        {(profile?.name || profile?.email || "U").trim().charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-white">
+                            {profile?.name || "Your profile"}
+                        </p>
+                        <p className="truncate text-xs text-gray-400">
+                            {profile?.job_title || profile?.department || profile?.email || "Employee"}
+                        </p>
+                    </div>
+                </div>
+                {profile?.department && profile?.job_title && (
+                    <p className="mt-2 truncate text-xs text-gray-500">
+                        {profile.department}
+                    </p>
+                )}
+            </div>
 
             <LogoutButton />
         </aside>
