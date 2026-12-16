@@ -320,6 +320,24 @@ Run these checks before promoting changes to production. External services and A
 - The index recovery workflow requires the original PDF to remain available in Supabase Storage.
 - A green configuration status for an AI provider does not by itself guarantee API quota or a successful live model request; use the System Monitoring connection test.
 
+## Author
+
+**Chandra Akash Kiran**  
+*Project Author & Developer*
+
+Chandra Akash Kiran is the creator of Enterprise GPT, an AI-powered company knowledge assistant built to make organizational information easier to access, search and understand.
+
+**Project focus**
+- Full-stack application development using Next.js, TypeScript and FastAPI.
+- AI-powered document search and Retrieval-Augmented Generation (RAG).
+- Integration of Supabase, ChromaDB, Gemini and OpenAI.
+- Building practical tools for enterprise knowledge management.
+
+**Project links**
+- [Live application](https://enterprise-gpt-self.vercel.app)
+- [GitHub profile](https://github.com/chandraAkiran)
+- [Enterprise GPT repository](https://github.com/chandraAkiran/Enterprise-GPT)
+
 ## Contributing
 
 Contributions, bug reports and improvement suggestions are welcome.
