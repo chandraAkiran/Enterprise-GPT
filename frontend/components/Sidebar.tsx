@@ -10,7 +10,6 @@ import { getProfile, EmployeeProfile } from "../lib/api";
 const navigation = [
     { href: "/dashboard", label: "Dashboard", icon: "▦" },
     { href: "/chat", label: "AI Chat", icon: "✧" },
-    { href: "/search", label: "Global Search", icon: "⌕" },
     { href: "/documents", label: "Documents", icon: "▤" },
     { href: "/settings", label: "My Profile", icon: "◉" },
 ];
@@ -109,25 +108,6 @@ export default function Sidebar() {
                     Workspace
                 </p>
             )}
-
-            <div className="mb-5 space-y-2">
-                <Link
-                    href="/documents"
-                    className={`flex items-center rounded-lg border border-indigo-400/30 bg-indigo-500/10 py-2.5 text-sm font-semibold text-indigo-200 hover:bg-indigo-500/20 ${collapsed ? "justify-center px-2" : "gap-3 px-3"}`}
-                    title="Upload document"
-                >
-                    <span aria-hidden="true">＋</span>
-                    {!collapsed && <span>Upload document</span>}
-                </Link>
-                <Link
-                    href="/chat"
-                    className={`flex items-center rounded-lg border border-gray-800 py-2.5 text-sm font-medium text-gray-200 hover:bg-gray-800 ${collapsed ? "justify-center px-2" : "gap-3 px-3"}`}
-                    title="Start a new AI chat"
-                >
-                    <span aria-hidden="true">✧</span>
-                    {!collapsed && <span>New AI chat</span>}
-                </Link>
-            </div>
 
             {!collapsed && (
                 <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-widest text-gray-500">
