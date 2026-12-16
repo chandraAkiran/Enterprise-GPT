@@ -991,6 +991,8 @@ export async function getAdminEmployeeActivity(filters: { startDate?: string; en
 export interface AdminAuditLog {
     id: number;
     actor_id: string | null;
+    actor_name?: string | null;
+    actor_email?: string | null;
     action: string;
     target_type: string;
     target_id: string;
