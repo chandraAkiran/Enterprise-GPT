@@ -150,15 +150,26 @@ export default function Sidebar() {
                 ))}
 
                 {isAdmin && (
-                    <Link
-                        href="/admin"
-                        className={linkClass("/admin")}
-                        title="Admin Panel"
-                        aria-current={pathname === "/admin" ? "page" : undefined}
-                    >
-                        <span className="w-5 text-center text-base" aria-hidden="true">⚙</span>
-                        {!collapsed && <span>Admin Panel</span>}
-                    </Link>
+                    <>
+                        <Link
+                            href="/admin"
+                            className={linkClass("/admin")}
+                            title="Admin Panel"
+                            aria-current={pathname === "/admin" ? "page" : undefined}
+                        >
+                            <span className="w-5 text-center text-base" aria-hidden="true">⚙</span>
+                            {!collapsed && <span>Admin Panel</span>}
+                        </Link>
+                        <Link
+                            href="/admin/system"
+                            className={linkClass("/admin/system")}
+                            title="System Monitoring"
+                            aria-current={pathname === "/admin/system" ? "page" : undefined}
+                        >
+                            <span className="w-5 text-center text-base" aria-hidden="true">◉</span>
+                            {!collapsed && <span>System Monitoring</span>}
+                        </Link>
+                    </>
                 )}
             </nav>
 
