@@ -8,6 +8,7 @@ import type { LLMProvider, ProviderTestResult, SystemHealthCheck, SystemHealthRe
 const statusStyles: Record<string, string> = {
     healthy: "bg-emerald-100 text-emerald-800",
     configured: "bg-emerald-100 text-emerald-800",
+    available: "bg-emerald-100 text-emerald-800",
     warning: "bg-amber-100 text-amber-800",
     error: "bg-red-100 text-red-800",
     missing: "bg-red-100 text-red-800",
@@ -47,7 +48,7 @@ function CheckCard({ check, onTest, testing, testResult }: { check: SystemHealth
                 <div className="mt-4">
                     <p className="text-xs text-slate-500">{check.name === "Gemini" ? "Used for document embeddings and retrieval, as well as Gemini chat responses." : "Used for AI response generation when OpenAI is selected. Document retrieval currently uses Gemini embeddings."}</p>
                     <button onClick={() => onTest(check.name.toLowerCase() as LLMProvider)} disabled={testing === check.name.toLowerCase() || check.status === "missing"} className="mt-3 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50">{testing === check.name.toLowerCase() ? "Testing provider…" : "Run live connection test"}</button>
-                    {testResult && <div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs"><div className="flex items-center gap-2"><Status value={testResult.status} /><span className="font-medium text-slate-700">{testResult.message}</span></div><p className="mt-1 text-slate-500">{testResult.latency_ms} ms{testResult.model ? " · " + testResult.model : ""}</p></div>}
+                    {testResult && <div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs"><div className="flex items-center gap-2"><Status value={testResult.status} /><span className="font-medium text-slate-700">{testResult.message}</span></div><p className="mt-1 text-slate-500">{testResult.latency_ms} ms{testResult.model ? " · " + testResult.model : ""}</p><p className="mt-1 text-slate-400">Tested {new Date(testResult.tested_at).toLocaleString()}{testResult.error_category ? " · " + testResult.error_category.replaceAll("_", " ") : ""}</p></div>}
                     <p className="mt-2 text-xs text-slate-400">A live test sends a small request to the provider and may use API quota.</p>
                 </div>
             )}
