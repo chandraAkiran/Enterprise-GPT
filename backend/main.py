@@ -323,6 +323,107 @@ def admin_system_health(admin=Depends(get_current_admin)):
     }
 
 
+@app.post("/admin/system-health/reindex")
+def reindex_missing_documents(admin=Depends(get_current_admin)):
+    """Rebuild missing or incomplete vectors from the original PDFs in Supabase Storage."""
+    results = []
+    try:
+        rows = fetch_all_rows(
+            supabase.table("documents")
+            .select("id,user_id,file_name,file_path,department,status,chunk_count,is_current")
+        )
+        ready = [
+            row for row in rows
+            if row.get("status") == "ready" and row.get("is_current", True) is not False
+        ]
+        indexed = collection.get(include=["metadatas"])
+        indexed_counts = {}
+        for metadata in indexed.get("metadatas") or []:
+            if metadata and metadata.get("document_id"):
+                key = str(metadata["document_id"])
+                indexed_counts[key] = indexed_counts.get(key, 0) + 1
+
+        candidates = [
+            row for row in ready
+            if indexed_counts.get(str(row["id"]), 0) != int(row.get("chunk_count") or 0)
+        ]
+
+        for document in candidates:
+            document_id = str(document["id"])
+            user_id = str(document["user_id"])
+            file_path = None
+            try:
+                storage_path = document.get("file_path")
+                if not storage_path:
+                    raise ValueError("Original PDF storage path is missing")
+                contents = bytes(supabase.storage.from_("documents").download(storage_path))
+                if not contents.startswith(b"%PDF-"):
+                    raise ValueError("Stored source is not a valid PDF")
+
+                file_path = DOCUMENT_DIR / f"reindex_{user_id}_{document_id}_{Path(document.get('file_name') or 'document.pdf').name}"
+                file_path.write_bytes(contents)
+                pages = extract_pdf_pages(file_path)
+                chunks = create_chunks(pages)
+                if not chunks:
+                    raise ValueError("No readable text could be extracted from the PDF")
+                embeddings = [generate_embedding(chunk["text"]) for chunk in chunks]
+
+                # Replace only this document's vectors after extraction and embedding succeed.
+                delete_document(user_id=user_id, document_id=document_id)
+                chunk_count = add_documents(
+                    chunks=chunks,
+                    embeddings=embeddings,
+                    user_id=user_id,
+                    document_id=document_id,
+                    department=document.get("department") or "General",
+                )
+                supabase.table("documents").update({
+                    "page_count": len(pages),
+                    "chunk_count": chunk_count,
+                    "processing_error": None,
+                }).eq("id", document_id).execute()
+                results.append({
+                    "document_id": document_id,
+                    "status": "reindexed",
+                    "chunks": chunk_count,
+                })
+            except Exception as error:
+                print(f"Admin reindex failed for {document_id}:", str(error))
+                results.append({
+                    "document_id": document_id,
+                    "status": "error",
+                    "message": str(error)[:240],
+                })
+            finally:
+                if file_path and file_path.exists():
+                    try:
+                        file_path.unlink()
+                    except Exception as cleanup_error:
+                        print("Reindex temporary file cleanup error:", str(cleanup_error))
+
+        succeeded = sum(1 for item in results if item["status"] == "reindexed")
+        failed = len(results) - succeeded
+        record_admin_audit(
+            actor_id=str(admin.id),
+            action="document_index_rebuild",
+            target_type="document_index",
+            target_id="current_ready_documents",
+            details={"checked": len(candidates), "reindexed": succeeded, "failed": failed},
+        )
+        return {
+            "message": "Document index rebuild completed",
+            "checked": len(candidates),
+            "reindexed": succeeded,
+            "failed": failed,
+            "results": results,
+        }
+    except HTTPException:
+        raise
+    except Exception as error:
+        print("Admin document reindex error:", str(error))
+        raise HTTPException(status_code=500, detail="Unable to rebuild the document index")
+
+
 @app.post("/admin/system-health/providers/{provider}")
 def test_ai_provider(provider: str, admin=Depends(get_current_admin)):
     """Run a small, administrator-triggered live model check."""
