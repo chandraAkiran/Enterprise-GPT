@@ -96,7 +96,9 @@ export async function sendQuestion(
 // =====================================================
 
 export async function uploadDocument(
-    file: File
+    file: File,
+    department: string = "General",
+    metadata: Record<string, unknown> = {}
 ) {
 
     const headers =
@@ -109,6 +111,11 @@ export async function uploadDocument(
         "file",
         file
     );
+
+    formData.append("department", department);
+    Object.entries(metadata).forEach(([key, value]) => {
+        if (value !== null && value !== undefined && value !== "") formData.append(key, String(value));
+    });
 
     const response =
         await fetch(
@@ -135,6 +142,20 @@ export async function uploadDocument(
         );
     }
 
+    return response.json();
+}
+
+
+export async function retryDocumentProcessing(documentId: string) {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/documents/${documentId}/retry`, {
+        method: "POST",
+        headers,
+    });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Document processing retry failed");
+    }
     return response.json();
 }
 
@@ -401,7 +422,9 @@ export async function streamAgentChat(
 
     onSources: (
         sources: Source[]
-    ) => void
+    ) => void,
+    department: string = "All Departments",
+    conversationHistory: Array<{ role: "user" | "assistant"; content: string }> = []
 ) {
 
     const authHeaders =
@@ -421,7 +444,9 @@ export async function streamAgentChat(
 
             body: JSON.stringify({
                 question,
-                provider
+                provider,
+                department,
+                conversation_history: conversationHistory
             }),
         }
     );
@@ -824,4 +849,228 @@ export async function streamChat(
     }
 
     return fullAnswer;
+}
+
+
+export interface DepartmentAnalytics {
+    totals: {
+        documents: number;
+        departments: number;
+        pages: number;
+        chunks: number;
+        chat_sessions: number;
+        chat_messages: number;
+        active_chat_users?: number;
+    };
+    usage_by_day?: Array<{
+        date: string;
+        sessions: number;
+    }>;
+    status_counts: Record<string, number>;
+    departments: Array<{
+        department: string;
+        documents: number;
+        pages: number;
+        chunks: number;
+    }>;
+    recent_documents: Array<{
+        id: string;
+        file_name: string;
+        department?: string;
+        status?: string;
+        created_at?: string;
+        page_count?: number;
+        chunk_count?: number;
+    }>;
+}
+
+export async function getAdminAnalytics(): Promise<DepartmentAnalytics> {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/admin/analytics`, { headers });
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load department analytics");
+    }
+
+    return response.json();
+}
+
+
+export interface AnswerFeedbackAnalytics {
+    period_days: number;
+    start_date: string;
+    end_date: string;
+    totals: { helpful: number; not_helpful: number; no_feedback: number; responses: number; rated_responses: number; positive_rate: number | null };
+    daily_feedback: Array<{ date: string; helpful: number; not_helpful: number }>;
+    departments: Array<{ department: string; helpful: number; not_helpful: number; no_feedback: number; responses: number }>;
+}
+
+export async function getAdminAnswerFeedback(): Promise<AnswerFeedbackAnalytics> {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/admin/answer-feedback`, { headers });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load answer feedback analytics");
+    }
+    return response.json();
+}
+
+export interface AIUsageAnalytics {
+    totals: {
+        requests: number;
+        success: number;
+        failure: number;
+        average_latency_ms: number | null;
+        input_tokens: number | null;
+        output_tokens: number | null;
+        total_tokens: number | null;
+        requests_with_token_usage: number;
+    };
+    daily_usage: Array<{ date: string; requests: number }>;
+    providers: Array<{ provider: string; requests: number; success: number; failure: number }>;
+    routes: Array<{ route: string; requests: number; success: number; failure: number }>;
+}
+
+export async function getAdminAIUsage(): Promise<AIUsageAnalytics> {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/admin/ai-usage`, { headers });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load AI usage analytics");
+    }
+    return response.json();
+}
+
+
+
+export interface EmployeeActivityRow {
+    user_id: string;
+    name: string;
+    email: string | null;
+    department: string;
+    job_title: string | null;
+    role: "user" | "admin";
+    document_uploads: number;
+    chat_sessions: number;
+    ai_requests: number;
+    successful_requests: number;
+    failed_requests: number;
+    tokens_recorded: number;
+    last_activity_at: string | null;
+}
+
+export interface EmployeeActivityAnalytics {
+    period_days: number;
+    start_date: string;
+    end_date: string;
+    employees: EmployeeActivityRow[];
+    totals: {
+        employees: number;
+        active_employees: number;
+        document_uploads: number;
+        chat_sessions: number;
+        ai_requests: number;
+    };
+}
+
+export async function getAdminEmployeeActivity(filters: { startDate?: string; endDate?: string } = {}): Promise<EmployeeActivityAnalytics> {
+    const headers = await getAuthHeaders();
+    const params = new URLSearchParams();
+    if (filters.startDate) params.set("start_date", filters.startDate);
+    if (filters.endDate) params.set("end_date", filters.endDate);
+    const query = params.toString();
+    const response = await fetch(`${API_URL}/admin/employee-activity${query ? `?${query}` : ""}`, { headers });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load employee activity");
+    }
+    return response.json();
+}
+
+export interface AdminAuditLog {
+    id: number;
+    actor_id: string | null;
+    action: string;
+    target_type: string;
+    target_id: string;
+    details: Record<string, unknown>;
+    created_at: string;
+}
+
+export async function getAdminAuditLogs(offset = 0, limit = 25, filters: { action?: string; startDate?: string; endDate?: string } = {}): Promise<{ audit_logs: AdminAuditLog[]; offset: number; limit: number; has_more: boolean }> {
+    const headers = await getAuthHeaders();
+    const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+    if (filters.action) params.set("action", filters.action);
+    if (filters.startDate) params.set("start_date", filters.startDate);
+    if (filters.endDate) params.set("end_date", filters.endDate);
+    const response = await fetch(`${API_URL}/admin/audit-logs?${params.toString()}`, { headers });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load audit logs");
+    }
+    return response.json();
+}
+
+
+export interface EmployeeProfile {
+    id: string;
+    email: string | null;
+    role: "user" | "admin";
+    name: string | null;
+    department: string | null;
+    job_title: string | null;
+    created_at: string;
+}
+
+export async function getProfile() {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/profile`, { headers });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load profile");
+    }
+    return response.json();
+}
+
+export async function updateProfile(fields: {
+    name?: string;
+    department?: string;
+    job_title?: string;
+}) {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/profile`, {
+        method: "PATCH",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify(fields),
+    });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to update profile");
+    }
+    return response.json();
+}
+
+export async function getAdminEmployees(): Promise<{ employees: EmployeeProfile[] }> {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/admin/employees`, { headers });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to load employees");
+    }
+    return response.json();
+}
+
+export async function updateEmployeeRole(employeeId: string, role: "user" | "admin") {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_URL}/admin/employees/${employeeId}/role`, {
+        method: "PATCH",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ role }),
+    });
+    if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.detail || "Failed to update employee role");
+    }
+    return response.json();
 }

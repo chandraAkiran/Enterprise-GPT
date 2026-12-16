@@ -91,6 +91,19 @@ export default function Sidebar() {
                 </Link>
 
                 <Link
+                    href="/settings"
+                    className="
+                        block
+                        px-4
+                        py-3
+                        rounded-lg
+                        hover:bg-gray-800
+                    "
+                >
+                    My Profile
+                </Link>
+
+                <Link
                     href="/documents"
                     className="
                         block

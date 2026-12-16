@@ -260,6 +260,22 @@ Streaming improves the user experience by allowing generated content to be deliv
 
 ---
 
+## 📊 11. Department Analytics
+
+Administrators can review organization-wide knowledge usage from the dashboard.
+
+The department analytics view includes:
+
+- Document, page and indexed chunk totals by department
+- A department filter for comparing knowledge coverage
+- Chat session and message totals
+- Document ingestion status (ready, processing, failed and other)
+- Recently uploaded documents with department and processing metadata
+
+When uploading a PDF, users select a department such as Human Resources, Engineering, Sales, Finance, Legal, Operations or Information Technology. Documents uploaded without an explicit department are assigned to **General**.
+
+The protected `GET /admin/analytics` endpoint aggregates these metrics from Supabase and is restricted to users with the administrator role.
+
 ## 🗄️ 10. Enterprise Document Metadata
 
 Uploaded documents can contain additional enterprise metadata including:

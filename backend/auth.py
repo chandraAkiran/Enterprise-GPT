@@ -1,112 +1,49 @@
-from fastapi import (
-    Header,
-    HTTPException
-)
+from typing import Optional
 
-from supabase import (
-    create_client,
-    Client
-)
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from supabase import Client, create_client
 
-from config import (
-    SUPABASE_URL,
-    SUPABASE_SECRET_KEY
-)
+from config import SUPABASE_URL, SUPABASE_SECRET_KEY
 
 
-supabase: Client = create_client(
-    SUPABASE_URL,
-    SUPABASE_SECRET_KEY
-)
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_SECRET_KEY)
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
-# ---------------------------------------------------------
-# Get currently logged-in user
-# ---------------------------------------------------------
 def get_current_user(
-    authorization: str = Header(None)
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
 ):
-
-    if not authorization:
-        raise HTTPException(
-            status_code=401,
-            detail="Authorization header is missing"
-        )
-
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid authorization format"
-        )
-
-    token = authorization.split(
-        " ",
-        1
-    )[1]
+    """Validate the Supabase access token and return its authenticated user."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(status_code=401, detail="Bearer token is required")
 
     try:
-        response = (
-            supabase
-            .auth
-            .get_user(token)
-        )
-
+        response = supabase.auth.get_user(credentials.credentials)
     except Exception:
-        raise HTTPException(
-            status_code=401,
-            detail="Authentication failed"
-        )
+        raise HTTPException(status_code=401, detail="Authentication failed")
 
     if not response.user:
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid or expired token"
-        )
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
 
     return response.user
 
 
-# ---------------------------------------------------------
-# Get currently logged-in ADMIN
-# ---------------------------------------------------------
-def get_current_admin(
-    authorization: str = Header(None)
-):
-
-    # First authenticate the user
-    user = get_current_user(
-        authorization=authorization
-    )
-
+def get_current_admin(user=Depends(get_current_user)):
+    """Require an authenticated user whose trusted profile role is admin."""
     try:
-        # Check role in profiles table
         response = (
-            supabase
-            .table("profiles")
+            supabase.table("profiles")
             .select("role")
             .eq("id", user.id)
             .single()
             .execute()
         )
-
     except Exception:
-        raise HTTPException(
-            status_code=403,
-            detail="Unable to verify admin access"
-        )
+        raise HTTPException(status_code=403, detail="Unable to verify admin access")
 
     profile = response.data
-
-    if not profile:
-        raise HTTPException(
-            status_code=403,
-            detail="User profile not found"
-        )
-
-    if profile.get("role") != "admin":
-        raise HTTPException(
-            status_code=403,
-            detail="Admin access required"
-        )
+    if not profile or profile.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
 
     return user

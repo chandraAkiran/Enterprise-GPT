@@ -3,159 +3,48 @@ import chromadb
 from config import VECTOR_DIR
 
 
-# -----------------------------------------
-# Chroma client
-# -----------------------------------------
-
-client = chromadb.PersistentClient(
-    path=str(VECTOR_DIR)
-)
+client = chromadb.PersistentClient(path=str(VECTOR_DIR))
+collection = client.get_or_create_collection(name="enterprise_knowledge")
 
 
-# -----------------------------------------
-# Collection
-# -----------------------------------------
-
-collection = client.get_or_create_collection(
-    name="enterprise_knowledge"
-)
-
-
-# -----------------------------------------
-# Add chunks
-# -----------------------------------------
-
-def add_documents(
-    chunks,
-    embeddings,
-    user_id,
-    document_id
-):
-
-    ids = []
-
-    documents = []
-
-    metadatas = []
-
-    vectors = []
-
-
+def add_documents(chunks, embeddings, user_id, document_id, department="General"):
+    ids, documents, metadatas, vectors = [], [], [], []
     for index, chunk in enumerate(chunks):
-
-        chunk_id = (
-            f"{user_id}_"
-            f"{document_id}_"
-            f"{index}"
-        )
-
-        ids.append(chunk_id)
-
-        documents.append(
-            chunk["text"]
-        )
-
+        ids.append(f"{user_id}_{document_id}_{index}")
+        documents.append(chunk["text"])
         metadatas.append({
-
             "user_id": user_id,
-
             "document_id": document_id,
-
+            "department": department or "General",
             "source": chunk["source"],
-
-            "page": chunk["page"]
+            "page": chunk["page"],
         })
-
-        vectors.append(
-            embeddings[index]
-        )
-
+        vectors.append(embeddings[index])
 
     if not ids:
-
         return 0
 
-
-    collection.add(
-
-        ids=ids,
-
-        documents=documents,
-
-        embeddings=vectors,
-
-        metadatas=metadatas
-    )
-
-
+    collection.add(ids=ids, documents=documents, embeddings=vectors, metadatas=metadatas)
     return len(ids)
 
 
-# -----------------------------------------
-# Search
-# -----------------------------------------
-
-def search_documents(
-    query_embedding,
-    user_id,
-    top_k=5
-):
-
+def search_documents(query_embedding, user_id=None, top_k=5, department=None):
+    # Enterprise knowledge is shared across employees. user_id is retained
+    # for backwards compatibility but is deliberately not an access filter.
+    where = {"department": department} if department and department.strip().lower() not in {"all departments", "all"} else None
     results = collection.query(
-
-        query_embeddings=[
-            query_embedding
-        ],
-
+        query_embeddings=[query_embedding],
         n_results=top_k,
-
-        where={
-            "user_id": user_id
-        }
+        **({"where": where} if where else {}),
     )
-
     return results
 
 
-# -----------------------------------------
-# Delete document vectors
-# -----------------------------------------
+def delete_document(user_id, document_id):
+    # Deletion remains restricted to the uploader's own document.
+    collection.delete(where={"$and": [{"user_id": user_id}, {"document_id": document_id}]})
 
-def delete_document(
-    user_id,
-    document_id
-):
-
-    collection.delete(
-
-        where={
-            "$and": [
-
-                {
-                    "user_id": user_id
-                },
-
-                {
-                    "document_id": document_id
-                }
-            ]
-        }
-    )
-
-
-# -----------------------------------------
-# Count user chunks
-# -----------------------------------------
 
 def get_document_count(user_id):
-
-    result = collection.get(
-
-        where={
-            "user_id": user_id
-        }
-    )
-
-    return len(
-        result["ids"]
-    )
+    result = collection.get(where={"user_id": user_id})
+    return len(result["ids"])
